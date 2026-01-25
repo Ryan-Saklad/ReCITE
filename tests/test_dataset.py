@@ -1,7 +1,7 @@
-"""Tests for the ReCast dataset loader."""
+"""Tests for the ReCITE dataset loader."""
 
 import pytest
-from recast import load_dataset, ReCastSample, ReCastDataset
+from recite import load_dataset, ReCITESample, ReCITEDataset
 
 
 @pytest.fixture(scope="module")
@@ -15,12 +15,12 @@ class TestDatasetLoading:
 
     def test_load_from_huggingface_repo(self):
         """Test that dataset loads from the correct HuggingFace repo."""
-        ds = load_dataset("RyanSaklad/ReCast")
+        ds = load_dataset("RyanSaklad/ReCITE")
         assert len(ds) == 292
         assert ds[0].id == 1
 
-    def test_load_dataset_returns_recast_dataset(self, dataset):
-        assert isinstance(dataset, ReCastDataset)
+    def test_load_dataset_returns_recite_dataset(self, dataset):
+        assert isinstance(dataset, ReCITEDataset)
 
     def test_dataset_has_292_samples(self, dataset):
         assert len(dataset) == 292
@@ -28,15 +28,15 @@ class TestDatasetLoading:
     def test_dataset_is_iterable(self, dataset):
         samples = list(dataset)
         assert len(samples) == 292
-        assert all(isinstance(s, ReCastSample) for s in samples)
+        assert all(isinstance(s, ReCITESample) for s in samples)
 
     def test_dataset_is_indexable(self, dataset):
         sample = dataset[0]
-        assert isinstance(sample, ReCastSample)
+        assert isinstance(sample, ReCITESample)
 
     def test_dataset_negative_indexing(self, dataset):
         last = dataset[-1]
-        assert isinstance(last, ReCastSample)
+        assert isinstance(last, ReCITESample)
         assert last.id == dataset[len(dataset) - 1].id
 
     def test_dataset_slicing(self, dataset):
@@ -45,8 +45,8 @@ class TestDatasetLoading:
         assert len(subset) == 5
 
 
-class TestReCastSample:
-    """Test ReCastSample structure."""
+class TestReCITESample:
+    """Test ReCITESample structure."""
 
     def test_sample_has_required_fields(self, dataset):
         sample = dataset[0]
@@ -103,7 +103,7 @@ class TestDatasetFilteringBasic:
 
     def test_filter_by_domain(self, dataset):
         medical = dataset.filter_by_domain("Medicine")
-        assert isinstance(medical, ReCastDataset)
+        assert isinstance(medical, ReCITEDataset)
         assert len(medical) > 0
         assert all("Medicine" in s.domains for s in medical)
 
@@ -113,12 +113,12 @@ class TestDatasetFilteringBasic:
 
     def test_filter_by_min_explicitness(self, dataset):
         easy = dataset.filter_by_min_explicitness(0.8)
-        assert isinstance(easy, ReCastDataset)
+        assert isinstance(easy, ReCITEDataset)
         assert all(s.explicitness >= 0.8 for s in easy)
 
     def test_filter_by_max_explicitness(self, dataset):
         hard = dataset.filter_by_max_explicitness(0.2)
-        assert isinstance(hard, ReCastDataset)
+        assert isinstance(hard, ReCITEDataset)
         assert all(s.explicitness <= 0.2 for s in hard)
 
     def test_filter_by_min_explicitness_zero_returns_all(self, dataset):
@@ -294,7 +294,7 @@ class TestDatasetStatistics:
         assert stats["total_samples"] < 292
 
     def test_empty_dataset_statistics(self):
-        empty = ReCastDataset([])
+        empty = ReCITEDataset([])
         stats = empty.statistics()
         assert stats["total_samples"] == 0
 
@@ -358,7 +358,7 @@ class TestLoadResponses:
 
     @pytest.fixture(scope="class")
     def responses(self):
-        from recast import load_responses
+        from recite import load_responses
         return load_responses()
 
     def test_returns_list(self, responses):
@@ -368,7 +368,7 @@ class TestLoadResponses:
         assert len(responses) > 0
 
     def test_response_has_required_fields(self, responses):
-        from recast.dataset import ModelResponse
+        from recite.dataset import ModelResponse
         r = responses[0]
         assert isinstance(r, ModelResponse)
         assert hasattr(r, "id")
@@ -404,7 +404,7 @@ class TestLoadEvaluations:
 
     @pytest.fixture(scope="class")
     def evaluations(self):
-        from recast import load_evaluations
+        from recite import load_evaluations
         return load_evaluations()
 
     def test_returns_list(self, evaluations):
@@ -414,7 +414,7 @@ class TestLoadEvaluations:
         assert len(evaluations) > 0
 
     def test_evaluation_has_required_fields(self, evaluations):
-        from recast.dataset import Evaluation
+        from recite.dataset import Evaluation
         e = evaluations[0]
         assert isinstance(e, Evaluation)
         assert hasattr(e, "id")
@@ -439,33 +439,17 @@ class TestLoadEvaluations:
         assert len(types) > 1
 
 
-class TestEvaluationParsedScores:
-    """Test Evaluation.parsed_scores property."""
+class TestEvaluationParsedFineGrained:
+    """Test Evaluation.parsed_fine_grained property."""
 
     @pytest.fixture(scope="class")
     def evaluations(self):
-        from recast import load_evaluations
+        from recite import load_evaluations
         return load_evaluations()
-
-    def test_llm_judge_has_parsed_scores(self, evaluations):
-        llm_evals = [e for e in evaluations if "llm_judge" in e.evaluator_type]
-        if llm_evals:
-            e = llm_evals[0]
-            scores = e.parsed_scores
-            # May be None if parsing fails, but shouldn't error
-            assert scores is None or isinstance(scores, dict)
-
-    def test_parsed_scores_has_expected_keys(self, evaluations):
-        llm_evals = [e for e in evaluations if "llm_judge" in e.evaluator_type]
-        for e in llm_evals[:10]:
-            scores = e.parsed_scores
-            if scores:
-                # Should have score keys
-                assert "causal_precision" in scores or "causal_accuracy" in scores or len(scores) > 0
 
     def test_parsed_fine_grained_only_for_fine_grained(self, evaluations):
         """parsed_fine_grained should return None for non-fine-grained evals."""
-        non_fg = [e for e in evaluations if e.evaluator_type != "fine_grained"]
+        non_fg = [e for e in evaluations if not e.evaluator_type.startswith("fine_grained")]
         if non_fg:
             assert non_fg[0].parsed_fine_grained is None
 
@@ -473,19 +457,19 @@ class TestEvaluationParsedScores:
 class TestGetPaperResults:
     """Test get_paper_results function."""
 
-    def test_llm_judge_returns_dict(self):
-        from recast import get_paper_results
-        results = get_paper_results("llm_judge")
+    def test_fine_grained_returns_dict(self):
+        from recite import get_paper_results
+        results = get_paper_results("fine_grained")
         assert isinstance(results, dict)
 
-    def test_llm_judge_has_models(self):
-        from recast import get_paper_results
-        results = get_paper_results("llm_judge")
+    def test_fine_grained_has_models(self):
+        from recite import get_paper_results
+        results = get_paper_results("fine_grained")
         assert len(results) > 0
 
-    def test_llm_judge_metrics_have_mean_std(self):
-        from recast import get_paper_results
-        results = get_paper_results("llm_judge")
+    def test_fine_grained_metrics_have_mean_std(self):
+        from recite import get_paper_results
+        results = get_paper_results("fine_grained")
         for model, metrics in results.items():
             # Each metric should have mean and std (except 'n' which is count)
             for key, value in metrics.items():
@@ -496,17 +480,17 @@ class TestGetPaperResults:
                     assert "std" in value
 
     def test_graph_similarity_returns_dict(self):
-        from recast import get_paper_results
+        from recite import get_paper_results
         results = get_paper_results("graph_similarity")
         assert isinstance(results, dict)
 
     def test_deterministic_returns_dict(self):
-        from recast import get_paper_results
+        from recite import get_paper_results
         results = get_paper_results("deterministic")
         assert isinstance(results, dict)
 
     def test_deterministic_has_expected_metrics(self):
-        from recast import get_paper_results
+        from recite import get_paper_results
         results = get_paper_results("deterministic")
         if results:
             model = next(iter(results))
@@ -515,7 +499,7 @@ class TestGetPaperResults:
             assert "shd" in metrics or "f1" in metrics or len(metrics) > 0
 
     def test_with_node_names_task_type(self):
-        from recast import get_paper_results
+        from recite import get_paper_results
         results = get_paper_results("deterministic", "causal_graph_generation_with_node_names")
         # May be empty if no such evaluations, but shouldn't error
         assert isinstance(results, dict)

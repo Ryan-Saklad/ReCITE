@@ -1,1 +1,1 @@
-"""Pytest configuration for ReCast tests."""
+"""Pytest configuration for ReCITE tests."""

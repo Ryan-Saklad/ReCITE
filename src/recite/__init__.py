@@ -1,8 +1,8 @@
-"""ReCast: Real-world Causal Structure Inference Benchmark."""
+"""ReCITE: Real-world CausalIty from Textual Evidence Benchmark."""
 
 __version__ = "0.1.0"
 
-from recast.dataset import (
+from recite.dataset import (
     load_dataset,
     load_responses,
     load_evaluations,
@@ -10,12 +10,13 @@ from recast.dataset import (
     load_evaluations_from_db,
     get_paper_results,
     export_to_parquet,
-    ReCastSample,
-    ReCastDataset,
+    import_hf_to_db,
+    ReCITESample,
+    ReCITEDataset,
     ModelResponse,
     Evaluation,
 )
-from recast.helpers import (
+from recite.helpers import (
     calculate_graph_metrics,
     calculate_full_metrics,
     generate_random_baseline,
@@ -25,8 +26,16 @@ from recast.helpers import (
     get_model_metrics,
     get_full_model_metrics,
     format_metrics_table,
+    get_default_results_source,
+    get_default_db_path,
+    get_default_judge_model,
+    get_default_correction_model,
+    get_default_generation_model,
+    get_default_output_root,
+    get_default_output_dir,
+    is_verbose,
 )
-from recast.benchmark import (
+from recite.benchmark import (
     run_benchmark,
     run_benchmark_for_sample,
     generate_causal_graph,
@@ -34,14 +43,10 @@ from recast.benchmark import (
     validate_graph_response,
     process_answer,
 )
-from recast.evaluator import (
-    run_aggregate_evaluation,
+from recite.evaluator import (
     run_fine_grained_evaluation,
     evaluate_all_responses,
-    get_llm_judge_response,
-    parse_aggregate_scores,
     parse_fine_grained_yaml,
-    verify_aggregate_output_format,
 )
 
 __all__ = [
@@ -53,8 +58,10 @@ __all__ = [
     "load_evaluations_from_db",
     "get_paper_results",
     "export_to_parquet",
-    "ReCastSample",
-    "ReCastDataset",
+    "import_hf_to_db",
+    "get_default_results_source",
+    "ReCITESample",
+    "ReCITEDataset",
     "ModelResponse",
     "Evaluation",
     # Metrics & Helpers
@@ -67,6 +74,13 @@ __all__ = [
     "get_model_metrics",
     "get_full_model_metrics",
     "format_metrics_table",
+    "get_default_db_path",
+    "get_default_judge_model",
+    "get_default_correction_model",
+    "get_default_generation_model",
+    "get_default_output_root",
+    "get_default_output_dir",
+    "is_verbose",
     # Benchmark
     "run_benchmark",
     "run_benchmark_for_sample",
@@ -75,11 +89,7 @@ __all__ = [
     "validate_graph_response",
     "process_answer",
     # Evaluation
-    "run_aggregate_evaluation",
     "run_fine_grained_evaluation",
     "evaluate_all_responses",
-    "get_llm_judge_response",
-    "parse_aggregate_scores",
     "parse_fine_grained_yaml",
-    "verify_aggregate_output_format",
 ]

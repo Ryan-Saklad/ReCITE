@@ -1,4 +1,4 @@
-"""Example: Run the ReCast benchmark on a model via OpenRouter.
+"""Example: Run the ReCITE benchmark on a model via OpenRouter.
 
 This example shows how to run your own benchmarking using the OpenRouter API.
 Results are stored in a local SQLite database for later analysis.
@@ -7,10 +7,13 @@ Results are stored in a local SQLite database for later analysis.
 import asyncio
 import os
 
-from recast import load_dataset, run_benchmark_for_sample, create_db
+from recite import load_dataset, run_benchmark_for_sample, create_db
+from recite.helpers import get_default_generation_model
 
 
 async def main():
+    default_model = get_default_generation_model()
+
     # Ensure API key is set
     if not os.getenv("OPENROUTER_API_KEY"):
         raise ValueError("OPENROUTER_API_KEY not found in environment variables")
@@ -34,7 +37,7 @@ async def main():
         sample_id=sample.id,
         input_text=sample.input_text,
         ground_truth_edges=sample.edges,
-        model="deepseek/deepseek-r1",
+        model=default_model,
         db_path=db_path,
     )
 

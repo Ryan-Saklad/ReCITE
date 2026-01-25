@@ -39,8 +39,9 @@ htmlcov/
 
 # Benchmark outputs
 *.db
-recast_results.db
+recite_results.db
 results/
+output/
 
 # Environment
 .env

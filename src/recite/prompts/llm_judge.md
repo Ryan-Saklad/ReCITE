@@ -37,7 +37,7 @@ You are an expert economist. Your task is to act as an evaluator for a causal gr
     - Check if the level of abstraction and granularity is appropriate
     - Verify that node names accurately reflect the concepts they represent
 
-Grade on a scale of 1-5. Your final answer will not include any commentary, reasoning, or explanation; simply a score on a scale of 1-5 (float). Adhere strictly to the expected output format and output in a JSON code block.
+Grade on a scale of 1-5. Your final answer must be a JSON code block in the expected format below and must contain only those three integer scores (no extra text).
 
 # Expected Output Format
 ```json
@@ -49,5 +49,3 @@ Grade on a scale of 1-5. Your final answer will not include any commentary, reas
     }
 }
 ```
-
-It is MANDATORY to begin your analysis by going through the generated causal graph, explicitly thinking about each relationship one at a time. Even if it is tedious, you MUST do this and not take shortcuts.

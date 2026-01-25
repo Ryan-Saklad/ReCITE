@@ -1,26 +1,174 @@
-"""Helper utilities for ReCast benchmark."""
+"""Helper utilities for ReCITE benchmark."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import random
 import sqlite3
 import warnings
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import TypedDict
 
+import aiosqlite
 import networkx as nx
 import numpy as np
 from numpy.typing import NDArray
 from tabulate import tabulate
 
-# Suppress CDT warnings before import
-warnings.filterwarnings("ignore", category=SyntaxWarning)
-os.environ.setdefault("CDT_VERBOSE", "0")
-with warnings.catch_warnings():
-    warnings.simplefilter("ignore")
-    from cdt.metrics import precision_recall as cdt_precision_recall, SHD as cdt_SHD
+_DB_SEMAPHORE: asyncio.Semaphore | None = None
+_ENV_LOADED = False
+
+
+def _load_env() -> None:
+    global _ENV_LOADED
+    if _ENV_LOADED:
+        return
+    _ENV_LOADED = True
+    try:
+        from dotenv import load_dotenv
+    except ImportError:
+        return
+
+    repo_root = Path(__file__).resolve().parents[2]
+    load_dotenv(repo_root / ".env", override=False)
+    load_dotenv(repo_root / ".env.local", override=False)
+
+
+def _get_env(name: str, default: str) -> str:
+    _load_env()
+    value = os.getenv(name, "").strip()
+    return value if value else default
+
+
+def get_default_db_path() -> str:
+    """Return the default SQLite DB path, honoring RECITE_DB_PATH if set."""
+    return _get_env("RECITE_DB_PATH", "recite_results.db")
+
+
+def get_default_results_source() -> str:
+    """Return the default results source (DB path) honoring RECITE_RESULTS_SOURCE."""
+    source = _get_env("RECITE_RESULTS_SOURCE", "").strip()
+    return source if source else get_default_db_path()
+
+
+def get_default_judge_model() -> str:
+    """Return the default fine-grained judge model."""
+    return _get_env("RECITE_JUDGE_MODEL", "deepseek/deepseek-v3.2")
+
+
+def get_default_correction_model() -> str:
+    """Return the default correction model for malformed responses."""
+    return _get_env("RECITE_CORRECTION_MODEL", "openai/gpt-5-mini")
+
+
+def get_default_ablation_model() -> str:
+    """Return the default model for normalization ablation runs."""
+    return _get_env("RECITE_ABLATION_MODEL", "meta-llama/llama-3.1-8b-instruct")
+
+
+def get_default_generation_model() -> str:
+    """Return the default generation model for examples."""
+    return _get_env("RECITE_DEFAULT_MODEL", "qwen/qwq-32b")
+
+
+def get_default_output_root() -> str:
+    """Return the default output root directory (honors RECITE_OUTPUT_DIR)."""
+    return _get_env("RECITE_OUTPUT_DIR", "output")
+
+
+def get_default_output_dir(subdir: str | None = None) -> str:
+    """Return a default output directory, optionally with a subdirectory."""
+    base = Path(get_default_output_root())
+    return str(base / subdir) if subdir else str(base)
+
+
+def is_verbose() -> bool:
+    """Return True when verbose logging is enabled (RECITE_VERBOSE)."""
+    _load_env()
+    value = os.getenv("RECITE_VERBOSE", "").strip().lower()
+    return value in {"1", "true", "yes", "y", "on"}
+
+# Mapping from API model names to human-friendly display names
+MODEL_DISPLAY_NAMES: dict[str, str] = {
+    "anthropic/claude-opus-4.5": "Claude Opus 4.5",
+    "openai/gpt-5.2": "GPT 5.2",
+    "google/gemini-3-pro-preview": "Gemini 3 Pro",
+    "google/gemini-3-flash-preview": "Gemini 3 Flash",
+    "z-ai/glm-4.7": "GLM 4.7",
+    "moonshotai/kimi-k2-thinking": "Kimi K2",
+    "deepseek/deepseek-r1": "Deepseek R1",
+    "qwen/qwq-32b": "QwQ 32B",
+    "qwen/qwen2.5-32b-instruct": "Qwen 32B",
+    "meta-llama/llama-3.1-8b-instruct": "Llama 3.1 8B",
+    "openai/o3-mini": "o3-mini",
+}
+
+
+def get_model_display_name(model: str) -> str:
+    """Get a display name for a model, or fall back to short name."""
+    if model in MODEL_DISPLAY_NAMES:
+        return MODEL_DISPLAY_NAMES[model]
+    # Fall back to provider/model -> model
+    parts = model.split("/")
+    return parts[1] if len(parts) > 1 else model
+
+
+def _get_db_semaphore() -> asyncio.Semaphore:
+    global _DB_SEMAPHORE
+    if _DB_SEMAPHORE is None:
+        limit = int(os.getenv("RECITE_DB_MAX_CONCURRENT", "20"))
+        if limit < 1:
+            limit = 1
+        _DB_SEMAPHORE = asyncio.Semaphore(limit)
+    return _DB_SEMAPHORE
+
+
+@asynccontextmanager
+async def db_connect(db_path: str):
+    """Open a throttled aiosqlite connection to avoid exhausting file descriptors."""
+    semaphore = _get_db_semaphore()
+    async with semaphore:
+        timeout = float(os.getenv("RECITE_DB_TIMEOUT", "30"))
+        busy_timeout_ms = int(os.getenv("RECITE_DB_BUSY_TIMEOUT_MS", "30000"))
+        async with aiosqlite.connect(db_path, timeout=timeout) as conn:
+            try:
+                await conn.execute(f"PRAGMA busy_timeout={busy_timeout_ms}")
+            except sqlite3.OperationalError:
+                pass
+            try:
+                await conn.execute("PRAGMA journal_mode=WAL")
+            except sqlite3.OperationalError:
+                pass
+            yield conn
+
+_CDT_METRICS: tuple | None = None
+
+
+def _get_cdt_metrics() -> tuple:
+    global _CDT_METRICS
+    if _CDT_METRICS is not None:
+        return _CDT_METRICS
+
+    warnings.filterwarnings("ignore", category=SyntaxWarning)
+    os.environ.setdefault("CDT_VERBOSE", "0")
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            from cdt.metrics import precision_recall as cdt_precision_recall, SHD as cdt_SHD
+    except ModuleNotFoundError as exc:
+        raise ModuleNotFoundError(
+            "cdt (and its dependencies, e.g. torch) is required for graph metrics. "
+            "Install the 'teagim' extras or add torch to your environment."
+        ) from exc
+
+    _CDT_METRICS = (cdt_precision_recall, cdt_SHD)
+    return _CDT_METRICS
+
+
+INVALID_NODE = "__recite_invalid_node__"
 
 
 class EdgeDict(TypedDict, total=False):
@@ -91,22 +239,24 @@ def nodes_to_node_dict(nodes: set[str]) -> dict[str, list[NodeEntry]]:
 
 
 def load_prompt(prompt_name: str) -> str:
-    """Load a prompt template by name from the prompts/ directory."""
-    prompts_dir = Path(__file__).parent.parent.parent / "prompts"
+    """Load a prompt template by name from the packaged prompts."""
+    for ext in (".md", ".txt"):
+        try:
+            import importlib.resources as resources
+            prompt_file = f"{prompt_name}{ext}"
+            return resources.files("recite.prompts").joinpath(prompt_file).read_text()
+        except (FileNotFoundError, ModuleNotFoundError, AttributeError):
+            continue
 
-    for ext in [".md", ".txt"]:
-        prompt_path = prompts_dir / f"{prompt_name}{ext}"
-        if prompt_path.exists():
-            return prompt_path.read_text()
-
-    raise FileNotFoundError(f"Prompt '{prompt_name}' not found in {prompts_dir}")
+    raise FileNotFoundError(f"Prompt '{prompt_name}' not found in packaged prompts.")
 
 
-def create_db(db_path: str = "recast_results.db") -> None:
+def create_db(db_path: str | None = None) -> None:
     """Create the database schema for storing benchmark results.
 
     Column names match HuggingFace dataset schema for easy export.
     """
+    db_path = db_path or get_default_db_path()
     conn = sqlite3.connect(db_path)
     cursor = conn.cursor()
 
@@ -117,7 +267,10 @@ def create_db(db_path: str = "recast_results.db") -> None:
         sample_id INTEGER,
         domains TEXT,
         corrected_json TEXT,
-        input_text TEXT
+        input_text TEXT,
+        title TEXT,
+        doi TEXT,
+        publication_date TEXT
     )
     ''')
 
@@ -162,16 +315,25 @@ def calculate_graph_metrics(
     generated: list[EdgeDict],
 ) -> tuple[float, float, float, float, float]:
     """Calculate precision, recall, F1, SHD, and normalized SHD for causal graphs."""
+    cdt_precision_recall, cdt_SHD = _get_cdt_metrics()
     gt_graph = nx.DiGraph()
     gen_graph = nx.DiGraph()
 
     for rel in ground_truth:
+        source = rel.get("source")
         target = rel.get("sink") or rel.get("target")
-        gt_graph.add_edge(rel["source"], target)
+        if source is None or target is None:
+            continue
+        gt_graph.add_edge(source, target)
 
     for rel in generated:
+        source = rel.get("source")
         target = rel.get("sink") or rel.get("target")
-        gen_graph.add_edge(rel["source"], target)
+        if source is None:
+            source = INVALID_NODE
+        if target is None:
+            target = INVALID_NODE
+        gen_graph.add_edge(source, target)
 
     all_nodes = sorted(set(gt_graph.nodes()) | set(gen_graph.nodes()))
     n_nodes = len(all_nodes)
@@ -284,8 +446,9 @@ def generate_random_baseline(
     return result
 
 
-def get_model_metrics(db_path: str = "recast_results.db") -> dict[str, DetailedMetricsResult]:
+def get_model_metrics(db_path: str | None = None) -> dict[str, DetailedMetricsResult]:
     """Calculate precision, recall, F1 scores, and SHD for each model's responses."""
+    db_path = db_path or get_default_db_path()
     conn = sqlite3.connect(db_path)
     cursor = conn.cursor()
 
@@ -373,17 +536,23 @@ def calculate_full_metrics(
     """Calculate node-level and edge-level precision/recall, F1, and SHD."""
     gt_nodes: set[str] = set()
     for rel in ground_truth:
-        gt_nodes.add(rel["source"])
+        source = rel.get("source")
         target = rel.get("sink") or rel.get("target")
-        if target:
+        if source is not None:
+            gt_nodes.add(source)
+        if target is not None:
             gt_nodes.add(target)
 
     gen_nodes: set[str] = set()
     for rel in generated:
-        gen_nodes.add(rel["source"])
+        source = rel.get("source")
         target = rel.get("sink") or rel.get("target")
-        if target:
-            gen_nodes.add(target)
+        if source is None:
+            source = INVALID_NODE
+        if target is None:
+            target = INVALID_NODE
+        gen_nodes.add(source)
+        gen_nodes.add(target)
 
     node_tp = len(gt_nodes & gen_nodes)
     node_precision = node_tp / len(gen_nodes) if gen_nodes else 0.0
@@ -405,14 +574,15 @@ def calculate_full_metrics(
 
 
 def get_full_model_metrics(
-    db_path: str = "recast_results.db",
+    db_path: str | None = None,
     task_type: str | None = None,
 ) -> dict[str, FullMetricsResult]:
     """Calculate full metrics (node + edge level) for each model's responses."""
+    db_path = db_path or get_default_db_path()
     conn = sqlite3.connect(db_path)
     cursor = conn.cursor()
 
-    # Try new schema first, fall back to legacy schema
+    # Try schema with sample_id joins, fall back to causal_graph_id joins.
     try:
         query = '''
             SELECT br.model, COALESCE(br.corrected_answer, br.response_answer) as answer,
@@ -427,7 +597,7 @@ def get_full_model_metrics(
             params = (task_type,)
         cursor.execute(query, params)
     except sqlite3.OperationalError:
-        # Legacy schema: causal_graph_id, evaluation_type
+        # Fallback schema: causal_graph_id, evaluation_type
         query = '''
             SELECT br.model, COALESCE(br.corrected_answer, br.response_answer) as answer,
                    cg.corrected_json, br.evaluation_type
@@ -476,6 +646,8 @@ def get_full_model_metrics(
                         rel["source"] = id_to_name.get(rel["source"], str(rel["source"]))
                     if isinstance(rel.get("sink"), int):
                         rel["sink"] = id_to_name.get(rel["sink"], str(rel["sink"]))
+                    if isinstance(rel.get("target"), int):
+                        rel["target"] = id_to_name.get(rel["target"], str(rel["target"]))
 
             metrics = calculate_full_metrics(
                 ground_truth_data,

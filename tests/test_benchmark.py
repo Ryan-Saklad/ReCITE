@@ -1,10 +1,10 @@
-"""Tests for the ReCast benchmark module."""
+"""Tests for the ReCITE benchmark module."""
 
 import json
 
 import pytest
 
-from recast.benchmark import (
+from recite.benchmark import (
     prepare_causal_graph_prompt,
     process_answer,
     validate_graph_response,

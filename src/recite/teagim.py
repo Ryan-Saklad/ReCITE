@@ -1,7 +1,7 @@
 """TEA-GIM graph similarity evaluation using pretrained GraphSAGE embeddings.
 
 This is a separate experiment from the main benchmark evaluation.
-Requires: pip install recast-bench[teagim]
+Requires: pip install recite-bench[teagim]
 """
 
 from __future__ import annotations
@@ -17,9 +17,9 @@ import torch.nn.functional as F
 from torch_geometric.data import Data
 from torch_geometric.nn import SAGEConv, global_add_pool
 
-from .helpers import nodes_to_node_dict
+from .helpers import nodes_to_node_dict, get_default_db_path
 
-DEFAULT_DB_PATH = "recast_results.db"
+DEFAULT_DB_PATH = get_default_db_path()
 DEFAULT_MODEL_PATH = "models/GraphSAGE_arxiv_1000_tp.pth"
 MODEL_URL = "https://huggingface.co/W-rudder/TEA-GLM/resolve/main/gnn/GraphSAGE_arxiv_1000_tp.pth"
 
@@ -182,12 +182,12 @@ def evaluate_all_responses(db_path: str = DEFAULT_DB_PATH) -> None:
     conn = sqlite3.connect(db_path)
     cursor = conn.cursor()
     cursor.execute("""
-        SELECT cg.id, cg.corrected_json, br.id, br.corrected_answer, br.response_answer, br.evaluation_type
+        SELECT cg.id, cg.corrected_json, br.id, br.corrected_answer, br.response_answer, br.task_type
         FROM causal_graphs cg
-        JOIN benchmark_responses br ON br.causal_graph_id = cg.id
+        JOIN benchmark_responses br ON br.sample_id = cg.sample_id
         WHERE cg.corrected_json IS NOT NULL
         AND (br.corrected_answer IS NOT NULL OR br.response_answer IS NOT NULL)
-        AND br.evaluation_type IN ('causal_graph_generation', 'causal_graph_generation_with_node_names')
+        AND br.task_type IN ('causal_graph_generation', 'causal_graph_generation_with_node_names')
     """)
     rows = cursor.fetchall()
     conn.close()
@@ -195,7 +195,7 @@ def evaluate_all_responses(db_path: str = DEFAULT_DB_PATH) -> None:
     print(f"Found {len(rows)} graph pairs to compare")
 
     for row in tqdm(rows):
-        graph_id, gt_json, benchmark_id, corrected_answer, response_answer, evaluation_type = row
+        graph_id, gt_json, benchmark_id, corrected_answer, response_answer, task_type = row
 
         try:
             ground_truth = {"relationships": json.loads(gt_json)}
@@ -208,10 +208,10 @@ def evaluate_all_responses(db_path: str = DEFAULT_DB_PATH) -> None:
             model_answer = json.loads(model_response)
 
             # Convert node IDs to names for with_node_names evaluation
-            if evaluation_type == "causal_graph_generation_with_node_names":
+            if task_type == "causal_graph_generation_with_node_names":
                 gt_variables = {
                     node for rel in ground_truth["relationships"]
-                    for node in (rel["source"], rel["sink"])
+                    for node in (rel["source"], rel.get("sink") or rel.get("target"))
                 }
                 node_dict = nodes_to_node_dict(gt_variables)
                 id_to_name = {node["id"]: node["name"] for node in node_dict["nodes"]}
@@ -231,7 +231,7 @@ def evaluate_all_responses(db_path: str = DEFAULT_DB_PATH) -> None:
             cursor = conn.cursor()
             cursor.execute("""
                 INSERT INTO benchmark_evaluations
-                (model_response_id, evaluation_date, evaluator_type, score)
+                (response_id, evaluation_date, evaluator_type, score)
                 VALUES (?, ?, 'graph_similarity', ?)
             """, (benchmark_id, datetime.now().isoformat(), sim))
             conn.commit()
@@ -243,7 +243,7 @@ def evaluate_all_responses(db_path: str = DEFAULT_DB_PATH) -> None:
             cursor = conn.cursor()
             cursor.execute("""
                 INSERT INTO benchmark_evaluations
-                (model_response_id, evaluation_date, evaluator_type, score, evaluation_reasoning)
+                (response_id, evaluation_date, evaluator_type, score, evaluation_reasoning)
                 VALUES (?, ?, 'graph_similarity', 0.0, ?)
             """, (benchmark_id, datetime.now().isoformat(), str(e)))
             conn.commit()

@@ -1,4 +1,4 @@
-"""Dataset loading utilities for ReCast benchmark."""
+"""Dataset loading utilities for ReCITE benchmark."""
 
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -9,10 +9,12 @@ import sqlite3
 
 import yaml
 
+from .helpers import get_default_db_path, create_db
+
 
 @dataclass
-class ReCastSample:
-    """A single sample from the ReCast benchmark."""
+class ReCITESample:
+    """A single sample from the ReCITE benchmark."""
 
     id: int
     title: str
@@ -30,8 +32,18 @@ class ReCastSample:
     publication_date: str
 
     @classmethod
-    def from_hf_row(cls, row: dict) -> "ReCastSample":
-        """Create a ReCastSample from a HuggingFace dataset row."""
+    def from_hf_row(cls, row: dict) -> "ReCITESample":
+        """Create a ReCITESample from a HuggingFace dataset row."""
+        node_explicitness = (
+            json.loads(row["node_explicitness"])
+            if isinstance(row["node_explicitness"], str)
+            else row["node_explicitness"]
+        )
+        explicitness = row["explicitness"]
+        if node_explicitness:
+            total = len(node_explicitness)
+            mentioned = sum(1 for v in node_explicitness.values() if v in (1, 2))
+            explicitness = mentioned / total if total else explicitness
         return cls(
             id=row["id"],
             title=row["title"],
@@ -40,85 +52,85 @@ class ReCastSample:
             domains=json.loads(row["domains"]) if isinstance(row["domains"], str) else row["domains"],
             num_nodes=row["num_nodes"],
             num_edges=row["num_edges"],
-            explicitness=row["explicitness"],
+            explicitness=explicitness,
             nodes=json.loads(row["nodes"]) if isinstance(row["nodes"], str) else row["nodes"],
             edges=json.loads(row["edges"]) if isinstance(row["edges"], str) else row["edges"],
-            node_explicitness=json.loads(row["node_explicitness"]) if isinstance(row["node_explicitness"], str) else row["node_explicitness"],
+            node_explicitness=node_explicitness,
             input_text=row["input_text"],
             abstract=row["abstract"],
             publication_date=row["publication_date"],
         )
 
 
-class ReCastDataset:
-    """Container for ReCast benchmark samples."""
+class ReCITEDataset:
+    """Container for ReCITE benchmark samples."""
 
-    def __init__(self, samples: list[ReCastSample]):
+    def __init__(self, samples: list[ReCITESample]):
         self._samples = samples
 
     def __len__(self) -> int:
         return len(self._samples)
 
-    def __iter__(self) -> Iterator[ReCastSample]:
+    def __iter__(self) -> Iterator[ReCITESample]:
         return iter(self._samples)
 
-    def __getitem__(self, idx: int) -> ReCastSample:
+    def __getitem__(self, idx: int) -> ReCITESample:
         return self._samples[idx]
 
-    def filter_by_domain(self, domain: str) -> "ReCastDataset":
+    def filter_by_domain(self, domain: str) -> "ReCITEDataset":
         """Filter to samples containing the specified domain."""
-        return ReCastDataset([s for s in self._samples if domain in s.domains])
+        return ReCITEDataset([s for s in self._samples if domain in s.domains])
 
-    def filter_by_domains(self, domains: list[str], require_all: bool = False) -> "ReCastDataset":
+    def filter_by_domains(self, domains: list[str], require_all: bool = False) -> "ReCITEDataset":
         """Filter to samples containing any/all of the specified domains."""
         if require_all:
-            return ReCastDataset([s for s in self._samples if all(d in s.domains for d in domains)])
-        return ReCastDataset([s for s in self._samples if any(d in s.domains for d in domains)])
+            return ReCITEDataset([s for s in self._samples if all(d in s.domains for d in domains)])
+        return ReCITEDataset([s for s in self._samples if any(d in s.domains for d in domains)])
 
-    def filter_by_source(self, source: str) -> "ReCastDataset":
+    def filter_by_source(self, source: str) -> "ReCITEDataset":
         """Filter to samples from a specific journal/source."""
-        return ReCastDataset([s for s in self._samples if s.source == source])
+        return ReCITEDataset([s for s in self._samples if s.source == source])
 
-    def filter_by_min_explicitness(self, min_val: float) -> "ReCastDataset":
+    def filter_by_min_explicitness(self, min_val: float) -> "ReCITEDataset":
         """Filter to samples with explicitness >= min_val."""
-        return ReCastDataset([s for s in self._samples if s.explicitness >= min_val])
+        return ReCITEDataset([s for s in self._samples if s.explicitness >= min_val])
 
-    def filter_by_max_explicitness(self, max_val: float) -> "ReCastDataset":
+    def filter_by_max_explicitness(self, max_val: float) -> "ReCITEDataset":
         """Filter to samples with explicitness <= max_val."""
-        return ReCastDataset([s for s in self._samples if s.explicitness <= max_val])
+        return ReCITEDataset([s for s in self._samples if s.explicitness <= max_val])
 
-    def filter_by_date_before(self, date: str) -> "ReCastDataset":
+    def filter_by_date_before(self, date: str) -> "ReCITEDataset":
         """Filter to samples published before a date (YYYY-MM-DD format)."""
-        return ReCastDataset([s for s in self._samples if s.publication_date < date])
+        return ReCITEDataset([s for s in self._samples if s.publication_date < date])
 
-    def filter_by_date_after(self, date: str) -> "ReCastDataset":
+    def filter_by_date_after(self, date: str) -> "ReCITEDataset":
         """Filter to samples published on or after a date (YYYY-MM-DD format)."""
-        return ReCastDataset([s for s in self._samples if s.publication_date >= date])
+        return ReCITEDataset([s for s in self._samples if s.publication_date >= date])
 
-    def filter_by_date_range(self, start: str, end: str) -> "ReCastDataset":
+    def filter_by_date_range(self, start: str, end: str) -> "ReCITEDataset":
         """Filter to samples published within a date range (inclusive)."""
-        return ReCastDataset([s for s in self._samples if start <= s.publication_date <= end])
+        return ReCITEDataset([s for s in self._samples if start <= s.publication_date <= end])
 
-    def filter_by_min_nodes(self, min_nodes: int) -> "ReCastDataset":
+    def filter_by_min_nodes(self, min_nodes: int) -> "ReCITEDataset":
         """Filter to samples with at least min_nodes nodes."""
-        return ReCastDataset([s for s in self._samples if s.num_nodes >= min_nodes])
+        return ReCITEDataset([s for s in self._samples if s.num_nodes >= min_nodes])
 
-    def filter_by_max_nodes(self, max_nodes: int) -> "ReCastDataset":
+    def filter_by_max_nodes(self, max_nodes: int) -> "ReCITEDataset":
         """Filter to samples with at most max_nodes nodes."""
-        return ReCastDataset([s for s in self._samples if s.num_nodes <= max_nodes])
+        return ReCITEDataset([s for s in self._samples if s.num_nodes <= max_nodes])
 
-    def filter_by_min_edges(self, min_edges: int) -> "ReCastDataset":
+    def filter_by_min_edges(self, min_edges: int) -> "ReCITEDataset":
         """Filter to samples with at least min_edges edges."""
-        return ReCastDataset([s for s in self._samples if s.num_edges >= min_edges])
+        return ReCITEDataset([s for s in self._samples if s.num_edges >= min_edges])
 
-    def filter_by_max_edges(self, max_edges: int) -> "ReCastDataset":
+    def filter_by_max_edges(self, max_edges: int) -> "ReCITEDataset":
         """Filter to samples with at most max_edges edges."""
-        return ReCastDataset([s for s in self._samples if s.num_edges <= max_edges])
+        return ReCITEDataset([s for s in self._samples if s.num_edges <= max_edges])
 
-    def filter_by_ids(self, ids: list[int]) -> "ReCastDataset":
+    def filter_by_ids(self, ids: list[int]) -> "ReCITEDataset":
         """Filter to samples with specific IDs."""
         id_set = set(ids)
-        return ReCastDataset([s for s in self._samples if s.id in id_set])
+        return ReCITEDataset([s for s in self._samples if s.id in id_set])
 
     def statistics(self) -> dict:
         """Compute statistics about the dataset.
@@ -131,7 +143,7 @@ class ReCastDataset:
             - publication_years: Distribution by year
             - nodes: Min/max/mean node count
             - edges: Min/max/mean edge count
-            - explicitness: Min/max/mean explicitness score
+            - explicitness: Min/max/mean explicitness score (explicit or implicit mention)
         """
         from collections import Counter
         from statistics import mean
@@ -207,17 +219,17 @@ class ReCastDataset:
         return sorted(set(s.source for s in self._samples))
 
 
-def load_dataset(repo: str = "RyanSaklad/ReCast") -> ReCastDataset:
-    """Load the ReCast benchmark dataset from HuggingFace.
+def load_dataset(repo: str = "RyanSaklad/ReCITE") -> ReCITEDataset:
+    """Load the ReCITE benchmark dataset from HuggingFace.
 
     Args:
         repo: HuggingFace repository ID
 
     Returns:
-        ReCastDataset containing all 292 benchmark samples
+        ReCITEDataset containing all 292 benchmark samples
 
     Example:
-        >>> from recast import load_dataset
+        >>> from recite import load_dataset
         >>> ds = load_dataset()
         >>> len(ds)
         292
@@ -233,13 +245,13 @@ def load_dataset(repo: str = "RyanSaklad/ReCast") -> ReCastDataset:
         )
 
     hf_ds = hf_load(repo, split="test")
-    samples = [ReCastSample.from_hf_row(row) for row in hf_ds]
-    return ReCastDataset(samples)
+    samples = [ReCITESample.from_hf_row(row) for row in hf_ds]
+    return ReCITEDataset(samples)
 
 
 @dataclass
 class ModelResponse:
-    """A model's response to a ReCast sample."""
+    """A model's response to a ReCITE sample."""
 
     id: int
     sample_id: int
@@ -250,6 +262,35 @@ class ModelResponse:
     corrected_answer: str
     valid_format: bool
     response_date: str
+
+
+def _extract_json_object(text: str) -> dict | None:
+    """Extract the first JSON object from text, ignoring extra prose."""
+    cleaned = text.replace("```json", "").replace("```", "").strip()
+    try:
+        data = json.loads(cleaned)
+        return data if isinstance(data, dict) else None
+    except json.JSONDecodeError:
+        pass
+
+    start_positions = [i for i, ch in enumerate(cleaned) if ch == "{"]
+    for start in start_positions:
+        depth = 0
+        for idx in range(start, len(cleaned)):
+            ch = cleaned[idx]
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    candidate = cleaned[start : idx + 1]
+                    try:
+                        data = json.loads(candidate)
+                        if isinstance(data, dict):
+                            return data
+                    except json.JSONDecodeError:
+                        break
+    return None
 
 
 @dataclass
@@ -268,24 +309,9 @@ class Evaluation:
     evaluation_date: str
 
     @property
-    def parsed_scores(self) -> dict | None:
-        """Parse scores from LLM judge evaluation answer (JSON format)."""
-        if not self.evaluation_answer:
-            return None
-        try:
-            match = re.search(r'```json\s*(\{.*?\})\s*```', self.evaluation_answer, re.DOTALL)
-            if match:
-                data = json.loads(match.group(1))
-            else:
-                data = json.loads(self.evaluation_answer)
-            return data.get("scores", data)
-        except (json.JSONDecodeError, TypeError):
-            return None
-
-    @property
     def parsed_fine_grained(self) -> dict | None:
         """Parse fine-grained evaluation answer (YAML format)."""
-        if not self.evaluation_answer or self.evaluator_type != "fine_grained":
+        if not self.evaluation_answer or not self.evaluator_type.startswith("fine_grained"):
             return None
         try:
             # Extract YAML from code block if present
@@ -299,10 +325,10 @@ class Evaluation:
             return None
 
 
-def load_responses(repo: str = "RyanSaklad/ReCast") -> list[ModelResponse]:
+def load_responses(repo: str = "RyanSaklad/ReCITE") -> list[ModelResponse]:
     """Load pre-computed model responses from HuggingFace.
 
-    These are the original responses used in the paper.
+    These are the published baseline responses included with the dataset.
 
     Returns:
         List of ModelResponse objects
@@ -334,10 +360,10 @@ def load_responses(repo: str = "RyanSaklad/ReCast") -> list[ModelResponse]:
     ]
 
 
-def load_evaluations(repo: str = "RyanSaklad/ReCast") -> list[Evaluation]:
+def load_evaluations(repo: str = "RyanSaklad/ReCITE") -> list[Evaluation]:
     """Load pre-computed evaluations from HuggingFace.
 
-    Includes both deterministic (graph_similarity) and LLM judge evaluations.
+    Includes deterministic (graph_similarity) and fine-grained LLM judge evaluations.
 
     Returns:
         List of Evaluation objects
@@ -371,24 +397,24 @@ def load_evaluations(repo: str = "RyanSaklad/ReCast") -> list[Evaluation]:
 
 
 def get_paper_results(
-    evaluator: str = "llm_judge",
+    evaluator: str = "fine_grained",
     task_type: str = "causal_graph_generation",
-    repo: str = "RyanSaklad/ReCast",
+    repo: str = "RyanSaklad/ReCITE",
 ) -> dict[str, dict]:
-    """Get aggregated results matching the paper's tables.
+    """Get aggregated results matching the published benchmark tables.
 
     Args:
-        evaluator: "llm_judge", "graph_similarity", "fine_grained", or "deterministic"
+        evaluator: "graph_similarity", "fine_grained", or "deterministic"
         task_type: "causal_graph_generation" or "causal_graph_generation_with_node_names"
-        repo: HuggingFace repository ID
+        repo: HuggingFace repository ID, or "published" to use the static tables
 
     Returns:
         Dict mapping model names to their metrics (mean and std)
 
     Example:
-        >>> results = get_paper_results("llm_judge")
+        >>> results = get_paper_results("fine_grained")
         >>> print(results["deepseek/deepseek-r1"])
-        {'causal_accuracy': {'mean': 3.19, 'std': 0.82}, ...}
+        {'node_precision': {'mean': 0.43, 'std': 0.18}, ...}
 
         >>> # For with_node_names, use deterministic to get SHD/precision/recall
         >>> results = get_paper_results("deterministic", "causal_graph_generation_with_node_names")
@@ -398,6 +424,30 @@ def get_paper_results(
     except ImportError:
         raise ImportError("Install numpy: pip install numpy")
 
+    if repo == "published":
+        from recite.published_results import PUBLISHED_FINE_GRAINED, PUBLISHED_NAME_ASSISTED
+        if evaluator == "fine_grained":
+            results: dict[str, dict] = {}
+            for model, metrics in PUBLISHED_FINE_GRAINED.items():
+                results[model] = {
+                    key: {"mean": mean, "std": std}
+                    for key, (mean, std) in metrics.items()
+                }
+                results[model]["n"] = 292
+            return results
+        if evaluator == "deterministic" and task_type == "causal_graph_generation_with_node_names":
+            results = {}
+            for model, metrics in PUBLISHED_NAME_ASSISTED.items():
+                results[model] = {
+                    "edge_precision": {"mean": metrics["edge_precision"], "std": 0.0},
+                    "edge_recall": {"mean": metrics["edge_recall"], "std": 0.0},
+                    "f1": {"mean": metrics["f1"], "std": 0.0},
+                    "shd": {"mean": metrics["shd"], "std": 0.0},
+                    "normalized_shd": {"mean": 0.0, "std": 0.0},
+                    "n": 292,
+                }
+            return results
+
     # Handle deterministic evaluation (computed from responses)
     if evaluator == "deterministic":
         return _compute_deterministic_metrics(task_type, repo)
@@ -405,10 +455,8 @@ def get_paper_results(
     evaluations = load_evaluations(repo)
 
     # Filter by evaluator type
-    if evaluator == "llm_judge":
-        evals = [e for e in evaluations if "llm_judge" in e.evaluator_type]
-    elif evaluator == "fine_grained":
-        evals = [e for e in evaluations if e.evaluator_type == "fine_grained"]
+    if evaluator == "fine_grained":
+        evals = [e for e in evaluations if e.evaluator_type.startswith("fine_grained")]
     else:
         evals = [e for e in evaluations if e.evaluator_type == "graph_similarity"]
 
@@ -423,11 +471,7 @@ def get_paper_results(
         if e.model not in model_scores:
             model_scores[e.model] = []
 
-        if evaluator == "llm_judge":
-            scores = e.parsed_scores
-            if scores:
-                model_scores[e.model].append(scores)
-        elif evaluator == "fine_grained":
+        if evaluator == "fine_grained":
             fg = e.parsed_fine_grained
             if fg:
                 model_scores[e.model].append({"fine_grained": fg, "score": e.score})
@@ -438,20 +482,7 @@ def get_paper_results(
         if not scores_list:
             continue
 
-        if evaluator == "llm_judge":
-            ca = [s.get("causal_accuracy", 0) for s in scores_list]
-            cr = [s.get("causal_recall", 0) for s in scores_list]
-            ss = [s.get("semantic_similarity", 0) for s in scores_list]
-            composite = [(a + r + s) / 15.0 for a, r, s in zip(ca, cr, ss)]
-
-            results[model] = {
-                "causal_accuracy": {"mean": np.mean(ca), "std": np.std(ca)},
-                "causal_recall": {"mean": np.mean(cr), "std": np.std(cr)},
-                "semantic_similarity": {"mean": np.mean(ss), "std": np.std(ss)},
-                "composite": {"mean": np.mean(composite), "std": np.std(composite)},
-                "n": len(scores_list),
-            }
-        elif evaluator == "fine_grained":
+        if evaluator == "fine_grained":
             # Compute metrics from fine-grained labels
             metrics = _compute_fine_grained_metrics(scores_list)
             results[model] = metrics
@@ -550,12 +581,17 @@ def _get_overall_scores(fg_data: dict) -> dict[str, float]:
     def precision_item(item: dict) -> float:
         g_blk = item.get("graph_evaluation", {})
         t_blk = item.get("text_evaluation", {})
+        if not isinstance(g_blk, dict):
+            g_blk = {}
+        if not isinstance(t_blk, dict):
+            t_blk = {}
         if block_is_no_match(g_blk) and block_is_no_match(t_blk):
             return 0.0
         return max(composite(g_blk), composite(t_blk))
 
     def precision_avg(items: list[dict]) -> float:
-        return mean(precision_item(i) for i in items) if items else 0.0
+        valid = [i for i in items if isinstance(i, dict)]
+        return mean(precision_item(i) for i in valid) if valid else 0.0
 
     def weighted_recall(item: dict) -> tuple[float, float]:
         comp = 0.0 if item.get("presence_label") == "PRESENCE_NO_MATCH" else composite(item)
@@ -567,6 +603,8 @@ def _get_overall_scores(fg_data: dict) -> dict[str, float]:
             return 0.0
         num = den = 0.0
         for itm in items:
+            if not isinstance(itm, dict):
+                continue
             s, w = weighted_recall(itm)
             num += s * w
             den += w
@@ -575,10 +613,17 @@ def _get_overall_scores(fg_data: dict) -> dict[str, float]:
     def f1(p: float, r: float) -> float:
         return 2 * p * r / (p + r) if (p + r) else 0.0
 
-    node_p_items = fg_data.get("node_precision_evaluations", [])
-    edge_p_items = fg_data.get("edge_precision_evaluations", [])
-    node_r_items = fg_data.get("node_recall_evaluations", [])
-    edge_r_items = fg_data.get("edge_recall_evaluations", [])
+    def unwrap(key: str) -> list:
+        """Handle double-wrapped data: {key: {key: [...]}} -> [...]"""
+        val = fg_data.get(key, [])
+        if isinstance(val, dict) and key in val:
+            val = val[key]
+        return val if isinstance(val, list) else []
+
+    node_p_items = unwrap("node_precision_evaluations")
+    edge_p_items = unwrap("edge_precision_evaluations")
+    node_r_items = unwrap("node_recall_evaluations")
+    edge_r_items = unwrap("edge_recall_evaluations")
 
     node_precision = precision_avg(node_p_items)
     edge_precision = precision_avg(edge_p_items)
@@ -598,6 +643,128 @@ def _get_overall_scores(fg_data: dict) -> dict[str, float]:
         (node_recall * len(node_r_items) + edge_recall * len(edge_r_items)) / rec_den
         if rec_den else 0.0
     )
+    overall_f1 = f1(overall_precision, overall_recall)
+
+    # SHD: FP + FN + Reversals
+    # - FP: predicted edges not in ground truth (NO_MATCH in edge precision)
+    # - FN: ground truth edges not predicted (NO_MATCH in edge recall)
+    # - Reversals: edges with correct nodes but wrong direction (DIRECTION_REVERSED)
+    #   Counted from edge recall to avoid double-counting (each GT edge evaluated once)
+    def edge_is_fp(edge: dict) -> bool:
+        """Edge is false positive if graph_evaluation shows NO_MATCH."""
+        if not isinstance(edge, dict):
+            return False
+        g = edge.get("graph_evaluation", {})
+        if not isinstance(g, dict):
+            return False
+        return g.get("presence_label") == "PRESENCE_NO_MATCH"
+
+    def edge_is_fn(edge: dict) -> bool:
+        """Edge is false negative if presence_label shows NO_MATCH."""
+        if not isinstance(edge, dict):
+            return False
+        return edge.get("presence_label") == "PRESENCE_NO_MATCH"
+
+    def edge_is_reversed(edge: dict) -> bool:
+        """Edge is reversed if present but with wrong direction."""
+        if not isinstance(edge, dict):
+            return False
+        # Must have a presence match (not NO_MATCH) but direction reversed
+        presence = edge.get("presence_label", "")
+        direction = edge.get("directionality_label", "")
+        has_presence = presence in ("PRESENCE_STRONG_MATCH", "PRESENCE_WEAK_MATCH")
+        return has_presence and direction == "DIRECTION_REVERSED"
+
+    fp = sum(1 for e in edge_p_items if edge_is_fp(e))
+    fn = sum(1 for e in edge_r_items if edge_is_fn(e))
+    # Count reversals from edge recall (GT edges that were captured but reversed)
+    # These are edges that exist in both graphs but with opposite direction
+    reversals = sum(1 for e in edge_r_items if edge_is_reversed(e))
+    shd = fp + fn + reversals
+
+    # Normalize by max possible edges n*(n-1) where n = number of nodes
+    num_nodes = max(len(node_p_items), len(node_r_items))
+    max_possible_edges = num_nodes * (num_nodes - 1) if num_nodes > 1 else 1
+    normalized_shd = shd / max_possible_edges
+
+    return {
+        "node_precision": node_precision,
+        "node_recall": node_recall,
+        "node_f1": node_f1,
+        "edge_precision": edge_precision,
+        "edge_recall": edge_recall,
+        "edge_f1": edge_f1,
+        "overall_precision": overall_precision,
+        "overall_recall": overall_recall,
+        "overall_f1": overall_f1,
+        "shd": shd,
+        "normalized_shd": normalized_shd,
+        "shd_fp": fp,
+        "shd_fn": fn,
+        "shd_reversals": reversals,
+    }
+
+
+def _get_unweighted_scores(fg_data: dict) -> dict[str, float]:
+    """Compute standard (unweighted) precision/recall/F1 from fine-grained labels.
+
+    Unlike _get_overall_scores, this uses:
+    - Binary matching: STRONG_MATCH or WEAK_MATCH = 1, else 0
+    - Graph-grounded only for precision (no text fallback)
+    - Equal weighting for recall (no importance weighting)
+    """
+    MATCH_LABELS = {"PRESENCE_STRONG_MATCH", "PRESENCE_WEAK_MATCH"}
+
+    def unwrap(key: str) -> list:
+        val = fg_data.get(key, [])
+        if isinstance(val, dict) and key in val:
+            val = val[key]
+        return val if isinstance(val, list) else []
+
+    def f1(p: float, r: float) -> float:
+        return 2 * p * r / (p + r) if (p + r) else 0.0
+
+    def graph_is_match(item: dict) -> bool:
+        """Check if graph_evaluation has a match (for precision)."""
+        if not isinstance(item, dict):
+            return False
+        g = item.get("graph_evaluation", {})
+        if not isinstance(g, dict):
+            return False
+        return g.get("presence_label") in MATCH_LABELS
+
+    def recall_is_match(item: dict) -> bool:
+        """Check if item has a match (for recall)."""
+        if not isinstance(item, dict):
+            return False
+        return item.get("presence_label") in MATCH_LABELS
+
+    node_p_items = unwrap("node_precision_evaluations")
+    node_r_items = unwrap("node_recall_evaluations")
+    edge_p_items = unwrap("edge_precision_evaluations")
+    edge_r_items = unwrap("edge_recall_evaluations")
+
+    # Node metrics
+    node_p_matches = sum(1 for i in node_p_items if graph_is_match(i))
+    node_r_matches = sum(1 for i in node_r_items if recall_is_match(i))
+    node_precision = node_p_matches / len(node_p_items) if node_p_items else 0.0
+    node_recall = node_r_matches / len(node_r_items) if node_r_items else 0.0
+    node_f1 = f1(node_precision, node_recall)
+
+    # Edge metrics
+    edge_p_matches = sum(1 for i in edge_p_items if graph_is_match(i))
+    edge_r_matches = sum(1 for i in edge_r_items if recall_is_match(i))
+    edge_precision = edge_p_matches / len(edge_p_items) if edge_p_items else 0.0
+    edge_recall = edge_r_matches / len(edge_r_items) if edge_r_items else 0.0
+    edge_f1 = f1(edge_precision, edge_recall)
+
+    # Overall (nodes + edges combined)
+    total_p = len(node_p_items) + len(edge_p_items)
+    total_r = len(node_r_items) + len(edge_r_items)
+    total_p_matches = node_p_matches + edge_p_matches
+    total_r_matches = node_r_matches + edge_r_matches
+    overall_precision = total_p_matches / total_p if total_p else 0.0
+    overall_recall = total_r_matches / total_r if total_r else 0.0
     overall_f1 = f1(overall_precision, overall_recall)
 
     return {
@@ -622,6 +789,11 @@ def _compute_fine_grained_metrics(scores_list: list[dict]) -> dict:
     edge_precisions = []
     edge_recalls = []
     f1_scores = []
+    shd_values = []
+    normalized_shd_values = []
+    shd_fp_values = []
+    shd_fn_values = []
+    shd_reversal_values = []
 
     for item in scores_list:
         fg = item.get("fine_grained")
@@ -634,6 +806,11 @@ def _compute_fine_grained_metrics(scores_list: list[dict]) -> dict:
             edge_precisions.append(scores["edge_precision"])
             edge_recalls.append(scores["edge_recall"])
             f1_scores.append(scores["overall_f1"])
+            shd_values.append(scores["shd"])
+            normalized_shd_values.append(scores["normalized_shd"])
+            shd_fp_values.append(scores.get("shd_fp", 0))
+            shd_fn_values.append(scores.get("shd_fn", 0))
+            shd_reversal_values.append(scores.get("shd_reversals", 0))
         except (KeyError, TypeError, ZeroDivisionError):
             continue
 
@@ -646,13 +823,18 @@ def _compute_fine_grained_metrics(scores_list: list[dict]) -> dict:
         "edge_precision": stats(edge_precisions),
         "edge_recall": stats(edge_recalls),
         "f1": stats(f1_scores),
+        "shd": stats(shd_values),
+        "normalized_shd": stats(normalized_shd_values),
+        "shd_fp": stats(shd_fp_values),
+        "shd_fn": stats(shd_fn_values),
+        "shd_reversals": stats(shd_reversal_values),
         "n": len(scores_list),
     }
 
 
 def _compute_deterministic_metrics(
     task_type: str,
-    repo: str = "RyanSaklad/ReCast",
+    repo: str = "RyanSaklad/ReCITE",
 ) -> dict[str, dict]:
     """Compute deterministic metrics (SHD, precision, recall) from stored responses."""
     import numpy as np
@@ -814,7 +996,7 @@ def load_evaluations_from_db(db_path: str) -> list[Evaluation]:
 
 
 def export_to_parquet(
-    db_path: str,
+    db_path: str | None = None,
     output_dir: str | Path = ".",
     include_responses: bool = True,
     include_evaluations: bool = True,
@@ -824,7 +1006,7 @@ def export_to_parquet(
     Creates parquet files compatible with the HuggingFace dataset format.
 
     Args:
-        db_path: Path to the SQLite database
+        db_path: Path to the SQLite database (defaults to RECITE_DB_PATH or recite_results.db)
         output_dir: Directory to write parquet files
         include_responses: Whether to export responses
         include_evaluations: Whether to export evaluations
@@ -833,7 +1015,7 @@ def export_to_parquet(
         Dictionary mapping file type to output path
 
     Example:
-        >>> paths = export_to_parquet("recast_results.db", "exports/")
+        >>> paths = export_to_parquet("recite_results.db", "exports/")
         >>> print(paths)
         {'responses': Path('exports/responses.parquet'), 'evaluations': Path('exports/evaluations.parquet')}
     """
@@ -842,6 +1024,7 @@ def export_to_parquet(
     except ImportError:
         raise ImportError("Install pandas: pip install pandas")
 
+    db_path = db_path or get_default_db_path()
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     exported = {}
@@ -888,3 +1071,139 @@ def export_to_parquet(
         exported["evaluations"] = path
 
     return exported
+
+
+def import_hf_to_db(
+    db_path: str | Path | None = None,
+    repo: str = "RyanSaklad/ReCITE",
+    include_responses: bool = True,
+    include_evaluations: bool = True,
+    include_graphs: bool = True,
+) -> dict[str, int]:
+    """Download HuggingFace parquet files and import them into a local SQLite DB.
+
+    Args:
+        db_path: Path to the SQLite database (defaults to RECITE_DB_PATH or recite_results.db)
+        repo: HuggingFace dataset repo ID
+        include_responses: Whether to import responses.parquet
+        include_evaluations: Whether to import evaluations.parquet
+        include_graphs: Whether to import causal graphs from the dataset
+
+    Returns:
+        Summary counts for inserted/skipped records.
+    """
+    db_path = Path(db_path) if db_path is not None else Path(get_default_db_path())
+    create_db(db_path)
+    conn = sqlite3.connect(str(db_path))
+    cursor = conn.cursor()
+
+    summary = {
+        "graphs_inserted": 0,
+        "responses_inserted": 0,
+        "responses_skipped": 0,
+        "evaluations_inserted": 0,
+        "evaluations_skipped": 0,
+        "evaluations_missing": 0,
+    }
+
+    try:
+        if include_graphs:
+            dataset = load_dataset(repo)
+            for item in dataset:
+                cursor.execute("SELECT 1 FROM causal_graphs WHERE sample_id = ?", (item.id,))
+                if cursor.fetchone() is None:
+                    cursor.execute(
+                        """
+                        INSERT INTO causal_graphs (sample_id, domains, corrected_json, input_text, title, doi, publication_date)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            item.id,
+                            json.dumps(item.domains),
+                            json.dumps(item.edges),
+                            item.input_text,
+                            item.title,
+                            item.url,
+                            item.publication_date,
+                        ),
+                    )
+                    summary["graphs_inserted"] += 1
+
+        # Build response index for linking evaluations
+        cursor.execute("SELECT id, sample_id, model, task_type FROM benchmark_responses")
+        response_index: dict[tuple[int, str, str], int] = {}
+        for response_id, sample_id, model, task_type in cursor.fetchall():
+            response_index[(sample_id, model, task_type)] = response_id
+
+        if include_responses:
+            responses = load_responses(repo)
+            for resp in responses:
+                key = (resp.sample_id, resp.model, resp.task_type)
+                if key in response_index:
+                    summary["responses_skipped"] += 1
+                    continue
+
+                cursor.execute(
+                    """
+                    INSERT INTO benchmark_responses
+                    (sample_id, response_date, task_type, model, response_reasoning, response_answer,
+                     finish_reason, valid_format, corrected_reasoning, corrected_answer)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        resp.sample_id,
+                        resp.response_date,
+                        resp.task_type,
+                        resp.model,
+                        resp.response_reasoning or None,
+                        resp.response_answer or None,
+                        None,
+                        int(resp.valid_format),
+                        None,
+                        resp.corrected_answer or None,
+                    ),
+                )
+                response_index[key] = cursor.lastrowid  # type: ignore[assignment]
+                summary["responses_inserted"] += 1
+
+        if include_evaluations:
+            evaluations = load_evaluations(repo)
+            for ev in evaluations:
+                key = (ev.sample_id, ev.model, ev.task_type)
+                response_id = response_index.get(key)
+                if response_id is None:
+                    summary["evaluations_missing"] += 1
+                    continue
+
+                cursor.execute(
+                    """
+                    SELECT 1 FROM benchmark_evaluations
+                    WHERE response_id = ? AND evaluator_type = ?
+                    """,
+                    (response_id, ev.evaluator_type),
+                )
+                if cursor.fetchone() is not None:
+                    summary["evaluations_skipped"] += 1
+                    continue
+
+                cursor.execute(
+                    """
+                    INSERT INTO benchmark_evaluations
+                    (response_id, evaluation_date, evaluator_type, score, evaluation_reasoning, evaluation_answer)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        response_id,
+                        ev.evaluation_date,
+                        ev.evaluator_type,
+                        ev.score,
+                        ev.evaluation_reasoning or None,
+                        ev.evaluation_answer or None,
+                    ),
+                )
+                summary["evaluations_inserted"] += 1
+
+        conn.commit()
+        return summary
+    finally:
+        conn.close()

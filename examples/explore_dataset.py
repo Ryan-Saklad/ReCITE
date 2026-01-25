@@ -1,6 +1,6 @@
-"""Example: Explore the ReCast dataset."""
+"""Example: Explore the ReCITE dataset."""
 
-from recast import load_dataset
+from recite import load_dataset
 
 
 def main():
@@ -64,7 +64,7 @@ def main():
     hard_medical = dataset.filter_by_domain("Medicine").filter_by_max_explicitness(0.5)
     print(f"Hard medical samples: {len(hard_medical)}")
 
-    sample_ids = dataset[:5].get_sample_ids() if hasattr(dataset[:5], 'get_sample_ids') else [s.id for s in dataset[:5]]
+    sample_ids = [s.id for s in dataset][:5]
     print(f"\nFirst 5 sample IDs: {sample_ids}")
 
 

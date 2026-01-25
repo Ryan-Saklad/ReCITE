@@ -1,4 +1,4 @@
-"""Tests for the ReCast helpers module."""
+"""Tests for the ReCITE helpers module."""
 
 import os
 import sqlite3
@@ -6,13 +6,13 @@ import tempfile
 
 import pytest
 
-from recast import calculate_graph_metrics, calculate_full_metrics, load_prompt
-from recast.helpers import (
+from recite import calculate_graph_metrics, calculate_full_metrics, load_prompt
+from recite.helpers import (
     nodes_to_node_dict,
     create_db,
     generate_random_baseline,
 )
-from recast.dataset import _get_overall_scores
+from recite.dataset import _get_overall_scores
 
 
 class TestCalculateGraphMetrics:
@@ -461,7 +461,7 @@ class TestFormatMetricsTable:
     """Test metrics table formatting."""
 
     def test_returns_string(self):
-        from recast.helpers import format_metrics_table
+        from recite.helpers import format_metrics_table
         metrics = {
             "model_a": {
                 "node_precision": {"mean": 0.8, "std": 0.1},
@@ -478,7 +478,7 @@ class TestFormatMetricsTable:
         assert isinstance(result, str)
 
     def test_contains_model_name(self):
-        from recast.helpers import format_metrics_table
+        from recite.helpers import format_metrics_table
         metrics = {
             "test_model": {
                 "node_precision": {"mean": 0.8, "std": 0.1},
@@ -495,7 +495,7 @@ class TestFormatMetricsTable:
         assert "test_model" in result
 
     def test_contains_headers(self):
-        from recast.helpers import format_metrics_table
+        from recite.helpers import format_metrics_table
         metrics = {
             "model": {
                 "node_precision": {"mean": 0.8, "std": 0.1},
@@ -513,12 +513,12 @@ class TestFormatMetricsTable:
         assert "F1" in result
 
     def test_empty_metrics(self):
-        from recast.helpers import format_metrics_table
+        from recite.helpers import format_metrics_table
         result = format_metrics_table({})
         assert isinstance(result, str)
 
     def test_multiple_models_sorted(self):
-        from recast.helpers import format_metrics_table
+        from recite.helpers import format_metrics_table
         metrics = {
             "z_model": {
                 "node_precision": {"mean": 0.8, "std": 0.1},

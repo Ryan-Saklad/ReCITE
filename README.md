@@ -1,24 +1,35 @@
-# ReCast: Real-world Causal Structure Inference Benchmark
+# ReCITE: Real-world CausalIty from Textual Evidence Benchmark
 
-A benchmark for evaluating LLM causal reasoning on real-world academic text.
+ReCITE (Real-world CausalIty from Textual Evidence) is a benchmark for evaluating LLM causal reasoning on real-world academic text.
 
-**Paper:** [Can Large Language Models Infer Causal Relationships from Real-World Text?](https://arxiv.org/abs/2505.18931)
+**Preprint:** [Can Large Language Models Infer Causal Relationships from Real-World Text?](https://arxiv.org/abs/2505.18931)
 
 ## Overview
 
-ReCast evaluates whether LLMs can infer causal relationships from authentic academic texts. Unlike synthetic benchmarks with explicit causal statements, ReCast uses real papers where causal relationships are often implicit, requiring genuine reasoning to extract.
+ReCITE evaluates whether LLMs can infer causal relationships from authentic academic texts. Unlike synthetic benchmarks with explicit causal statements, ReCITE uses real papers where causal relationships are often implicit, requiring genuine reasoning to extract.
 
-**Key findings:**
-- Best model (DeepSeek-R1) achieves only **0.477 F1**
+**Key findings (from the study):**
+- Best model (Claude Opus 4.5) achieves only **0.535 F1** (LLM-as-a-Judge, weighted)
 - Performance degrades significantly as relationships become less explicit
-- Causal reasoning, not entity recognition, is the primary bottleneck
+- Even with ground-truth node names provided, causal reasoning remains the primary bottleneck
 
 ## Installation
 
 ```bash
-git clone https://github.com/RyanSaklad/ReCast.git
-cd ReCast
-pip install -e .
+git clone https://github.com/Ryan-Saklad/ReCITE.git
+cd ReCITE
+uv pip install -e .
+```
+
+Analysis extras (plots + OpenAlex tooling):
+```bash
+uv pip install -e ".[analysis]"
+```
+
+Development + tests:
+```bash
+uv pip install -e ".[dev]"
+uv run -m pytest
 ```
 
 For API-based benchmarking, set your OpenRouter API key:
@@ -26,10 +37,22 @@ For API-based benchmarking, set your OpenRouter API key:
 export OPENROUTER_API_KEY=your_key_here
 ```
 
+Optional defaults (DB + results source + models):
+```bash
+export RECITE_DB_PATH=recite_results.db
+export RECITE_RESULTS_SOURCE=recite_results.db  # or "hf"
+export RECITE_OUTPUT_DIR=output
+export RECITE_VERBOSE=0  # set to 1 for verbose logs
+export RECITE_JUDGE_MODEL=deepseek/deepseek-v3.2
+export RECITE_CORRECTION_MODEL=openai/gpt-5-mini
+export RECITE_DEFAULT_MODEL=qwen/qwq-32b
+export RECITE_ABLATION_MODEL=meta-llama/llama-3.1-8b-instruct
+```
+
 ## Quick Start
 
 ```python
-from recast import load_dataset
+from recite import load_dataset
 
 # Load the benchmark dataset from HuggingFace
 dataset = load_dataset()
@@ -51,7 +74,7 @@ hard_samples = dataset.filter_by_max_explicitness(0.3)
 ## Running Your Model
 
 ```python
-from recast import load_dataset, load_prompt, calculate_graph_metrics
+from recite import load_dataset, load_prompt, calculate_graph_metrics
 
 dataset = load_dataset()
 prompt_template = load_prompt("causal_graph_generation")
@@ -82,112 +105,151 @@ Run the full benchmark on any model via OpenRouter:
 
 ```bash
 # Run benchmark on all 292 samples
-recast run deepseek/deepseek-r1
+recite run qwen/qwq-32b
 
 # Run with node names provided (easier mode)
-recast run deepseek/deepseek-r1 --with-nodes
+recite run qwen/qwq-32b --with-nodes
 
 # Run on specific samples
-recast run deepseek/deepseek-r1 --samples 1,2,3,4,5
+recite run qwen/qwq-32b --samples 1,2,3,4,5
+
+# Run multiple models concurrently
+recite run --models qwen/qwq-32b,openai/gpt-5.2 --max-model-concurrent 2
+
+# Overwrite existing responses
+recite run qwen/qwq-32b --overwrite
 
 # View your local results (deterministic evaluation)
-recast results
+recite results
 
 # Export results to JSON
-recast export -o results.json
+recite export -o results.json
 ```
 
-### Viewing Paper Results
+Filtering quick refs:
+- Samples: `--samples 1,2,3`
+- Domains: `--domain "Medicine"` or `--domains "Medicine,Environment"` (+ `--domains-all`)
+- Sources: `--source PLOS`
+- Date range: `--earliest-date YYYY-MM-DD` / `--latest-date YYYY-MM-DD`
+- Evaluate specific generation models: `--include-models ...` / `--exclude-models ...`
+- Overwrite existing outputs: `--overwrite`
 
-The HuggingFace dataset includes pre-computed model responses and evaluations from the paper. View them without running any models:
+Analysis quick refs (default output root: `output`, override with `--out-dir` or `RECITE_OUTPUT_DIR`):
+- Explicitness: `recite analyze explicitness`
+- Topology: `recite analyze topology --db recite_results.db`
+- Diversity + clustering: `recite analyze diversity` then `recite analyze cluster-performance`
+- Report artifacts (tables/figures): `recite analyze paper-artifacts --db recite_results.db --out-dir output/paper_artifacts`
+Note: some analysis commands require optional dependencies (e.g., `matplotlib`, `scipy`, `sentence-transformers`, `umap-learn`, `hdbscan`, `beautifulsoup4`).
+
+### Viewing Published Results
+
+The HuggingFace dataset includes pre-computed model responses and evaluations from the study. View them without running any models:
 
 ```bash
-# View LLM judge results (Table 3 - semantic evaluation)
-recast paper-results --llm-judge
+# View LLM-as-a-Judge results (Table 3)
+recite results --source hf --fine-grained
 
-# View graph similarity results (Table 4 - deterministic)
-recast paper-results
+# View deterministic results (Table 4 - name-assisted)
+recite results --source hf --deterministic --with-nodes
 ```
 
-Example LLM judge output:
+Example LLM-as-a-Judge output:
 ```
-╭──────────────────────────────────┬──────────────┬──────────────┬────────────────┬─────────────┬─────╮
-│ Model                            │ Causal Acc   │ Causal Rec   │ Semantic Sim   │ Composite   │   N │
-├──────────────────────────────────┼──────────────┼──────────────┼────────────────┼─────────────┼─────┤
-│ deepseek/deepseek-r1             │ 3.20±0.72    │ 2.53±0.65    │ 3.16±0.64      │ 0.592±0.116 │ 292 │
-│ qwen/qwq-32b                     │ 3.07±0.78    │ 2.37±0.67    │ 3.00±0.73      │ 0.562±0.128 │ 291 │
-│ openai/o3-mini                   │ 2.87±0.78    │ 2.24±0.60    │ 2.90±0.65      │ 0.534±0.117 │ 292 │
-╰──────────────────────────────────┴──────────────┴──────────────┴────────────────┴─────────────┴─────╯
+╭──────────────────────────────┬──────────────┬─────────────┬──────────────┬─────────────┬──────────────┬───────────┬─────────────┬─────╮
+│ Model                        │ Node Prec    │ Node Rec    │ Edge Prec    │ Edge Rec    │ F1           │ SHD       │ Norm SHD    │ N   │
+├──────────────────────────────┼──────────────┼─────────────┼──────────────┼─────────────┼──────────────┼───────────┼─────────────┼─────┤
+│ Claude Opus 4.5              │ 0.972±0.055  │ 0.571±0.215 │ 0.853±0.154  │ 0.305±0.208 │ 0.535±0.202  │ 47.0±36.5 │ 0.108±0.091 │ 292 │
+│ GPT 5.2                      │ 0.960±0.070  │ 0.524±0.214 │ 0.804±0.160  │ 0.309±0.205 │ 0.510±0.201  │ 58.5±45.1 │ 0.130±0.094 │ 292 │
+│ Gemini 3 Pro                 │ 0.980±0.050  │ 0.527±0.232 │ 0.865±0.152  │ 0.281±0.215 │ 0.501±0.221  │ 48.3±37.2 │ 0.114±0.101 │ 292 │
+╰──────────────────────────────┴──────────────┴─────────────┴──────────────┴─────────────┴──────────────┴───────────┴─────────────┴─────╯
+```
+
+To cache the published results locally and make the DB the default source:
+```bash
+recite import-hf --db recite_results.db
+export RECITE_RESULTS_SOURCE=recite_results.db
 ```
 
 ## Dataset
 
-The dataset is hosted on HuggingFace: [RyanSaklad/ReCast](https://huggingface.co/datasets/RyanSaklad/ReCast)
+The dataset is hosted on HuggingFace: [RyanSaklad/ReCITE](https://huggingface.co/datasets/RyanSaklad/ReCITE)
 
 | Statistic | Value |
 |-----------|-------|
 | Samples | 292 |
-| Nodes per graph | 5-140 (mean: 25) |
-| Edges per graph | 6-205 (mean: 37) |
-| Sources | PLOS, MDPI |
-| Domains | 6 (Medicine, Economics, Engineering, Education, Agriculture, Environment) |
+| Text length | 684–171,141 characters (mean: 40,541) |
+| Nodes per graph | 5–140 (mean: 25.0) |
+| Edges per graph | 6–205 (mean: 37.4) |
+| Explicitness | 0.877 (proportion of nodes mentioned in text) |
+| Sources | MDPI, PLOS (open-access) |
+| Fields | 17 OpenAlex fields (broad STEM + social science mix) |
 
 Each sample includes:
 - **input_text**: Markdown text from an academic paper
 - **nodes**: Ground truth causal variables
 - **edges**: Ground truth directed causal relationships
-- **explicitness**: Proportion of nodes explicitly mentioned in text (higher = easier)
+- **explicitness**: Proportion of nodes mentioned in text (explicit or implicit; higher = easier)
 - **node_explicitness**: Per-node explicitness scores (1=explicit, 2=implicit, 3=absent)
 
 ## Benchmark Results
 
-The paper uses two evaluation methods:
+The benchmark reports two evaluation settings:
 
-**LLM Judge (Table 3)** - Semantic evaluation using DeepSeek-R1 as judge. Scores causal accuracy, recall, and semantic similarity on 1-5 scale.
+**LLM-as-a-Judge (Table 3)** — fine-grained evaluation against both source text and ground-truth graphs using DeepSeek v3.2 as judge (mean ± std).
 
-| Model | Composite | Causal Acc | Causal Rec | Semantic Sim |
-|-------|-----------|------------|------------|--------------|
-| DeepSeek-R1 | 0.592 | 3.20 | 2.53 | 3.16 |
-| QwQ-32B | 0.562 | 3.07 | 2.37 | 3.00 |
-| o3-mini | 0.534 | 2.87 | 2.24 | 2.90 |
-| Qwen-32B | 0.524 | 2.82 | 2.18 | 2.87 |
-| Llama-8B | 0.460 | 2.45 | 1.91 | 2.54 |
+| Model | Node Prec | Node Rec | Edge Prec | Edge Rec | F1 | SHD | Norm SHD |
+|-------|-----------|----------|-----------|----------|----|-----|----------|
+| Claude Opus 4.5 | 0.972±0.055 | 0.571±0.215 | 0.853±0.154 | 0.305±0.208 | 0.535±0.202 | 47.0±36.5 | 0.108±0.091 |
+| GPT 5.2 | 0.960±0.070 | 0.524±0.214 | 0.804±0.160 | 0.309±0.205 | 0.510±0.201 | 58.5±45.1 | 0.130±0.094 |
+| Gemini 3 Pro | 0.980±0.050 | 0.527±0.232 | 0.865±0.152 | 0.281±0.215 | 0.501±0.221 | 48.3±37.2 | 0.114±0.101 |
+| GLM 4.7 | 0.970±0.085 | 0.524±0.226 | 0.808±0.169 | 0.274±0.199 | 0.493±0.210 | 50.8±37.8 | 0.116±0.089 |
+| Kimi K2 | 0.950±0.079 | 0.508±0.221 | 0.778±0.177 | 0.253±0.189 | 0.471±0.197 | 54.7±44.6 | 0.126±0.100 |
+| Gemini 3 Flash | 0.962±0.096 | 0.501±0.234 | 0.818±0.164 | 0.255±0.210 | 0.469±0.218 | 50.2±36.4 | 0.119±0.098 |
+| DeepSeek R1 | 0.955±0.086 | 0.504±0.204 | 0.773±0.181 | 0.231±0.182 | 0.460±0.186 | 50.9±36.0 | 0.122±0.100 |
+| QwQ 32B | 0.944±0.088 | 0.481±0.209 | 0.730±0.221 | 0.209±0.167 | 0.432±0.183 | 51.0±37.1 | 0.117±0.090 |
+| Qwen 2.5 32B | 0.925±0.109 | 0.431±0.219 | 0.686±0.222 | 0.180±0.161 | 0.386±0.192 | 49.9±31.6 | 0.107±0.085 |
+| Llama 3.1 8B | 0.916±0.156 | 0.341±0.205 | 0.615±0.256 | 0.111±0.130 | 0.295±0.171 | 51.8±30.9 | 0.103±0.080 |
 
-**Deterministic (Table 4)** - Exact string matching for node/edge comparison.
+**Name-assisted deterministic (Table 4)** — models are given ground-truth node names; evaluates edge prediction only.
 
-| Model | F1 | Node Precision | Node Recall | Edge Precision | Edge Recall |
-|-------|-----|----------------|-------------|----------------|-------------|
-| DeepSeek-R1 | 0.477 | 0.893 | 0.522 | 0.817 | 0.260 |
-| QwQ-32B | 0.450 | 0.881 | 0.488 | 0.802 | 0.242 |
-| o3-mini | 0.415 | 0.862 | 0.459 | 0.806 | 0.208 |
-| Qwen-32B | 0.381 | 0.862 | 0.434 | 0.747 | 0.181 |
-| Llama-8B | 0.302 | 0.827 | 0.359 | 0.677 | 0.125 |
+| Model | Precision | Recall | F1 | SHD |
+|-------|-----------|--------|----|-----|
+| Claude Opus 4.5 | 0.582 | 0.536 | 0.551 | 35.6 |
+| Gemini 3 Pro | 0.567 | 0.531 | 0.538 | 35.8 |
+| Gemini 3 Flash | 0.552 | 0.526 | 0.528 | 37.8 |
+| GPT 5.2 | 0.537 | 0.521 | 0.520 | 42.6 |
+| Kimi K2 | 0.515 | 0.513 | 0.505 | 45.2 |
+| GLM 4.7 | 0.517 | 0.514 | 0.505 | 41.0 |
+| DeepSeek R1 | 0.513 | 0.512 | 0.502 | 40.6 |
+| QwQ 32B | 0.483 | 0.501 | 0.481 | 41.0 |
+| Qwen 2.5 32B | 0.290 | 0.435 | 0.332 | 51.0 |
+| Llama 3.1 8B | 0.218 | 0.409 | 0.266 | 62.9 |
 
 ## Project Structure
 
 ```
-ReCast/
-├── src/recast/
+ReCITE/
+├── src/recite/
 │   ├── dataset.py      # HuggingFace dataset loader
 │   ├── helpers.py      # Metrics (calculate_graph_metrics, etc.)
 │   ├── benchmark.py    # Benchmark runner (OpenRouter API)
 │   ├── evaluator.py    # LLM-as-judge evaluation
 │   └── cli.py          # Command-line interface
-├── prompts/            # Prompt templates used in the paper
+├── src/recite/prompts/ # Prompt templates used to build the dataset
 └── tests/
 ```
 
 ## Citation
 
 ```bibtex
-@misc{saklad2025largelanguagemodelsinfer,
-  title={Can Large Language Models Infer Causal Relationships from Real-World Text?},
-  author={Ryan Saklad and Aman Chadha and Oleg Pavlov and Raha Moraffah},
-  year={2025},
-  eprint={2505.18931},
-  archivePrefix={arXiv},
-  primaryClass={cs.AI},
-  url={https://arxiv.org/abs/2505.18931}
+@misc{saklad2026largelanguagemodelsinfer,
+      title={Can Large Language Models Infer Causal Relationships from Real-World Text?},
+      author={Ryan Saklad and Aman Chadha and Oleg Pavlov and Raha Moraffah},
+      year={2026},
+      eprint={2505.18931},
+      archivePrefix={arXiv},
+      primaryClass={cs.AI},
+      url={https://arxiv.org/abs/2505.18931},
 }
 ```
 
