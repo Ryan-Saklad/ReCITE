@@ -1,0 +1,45 @@
+{
+  "reference": {
+    "id": 143,
+    "nodes": [
+      "Demand",
+      "Goods sold",
+      "Production running",
+      "Productivity level",
+      "Goods inventory"
+    ],
+    "edges": [
+      {
+        "source": "Demand",
+        "target": "Goods sold"
+      },
+      {
+        "source": "Demand",
+        "target": "Production running"
+      },
+      {
+        "source": "Productivity level",
+        "target": "Production running"
+      },
+      {
+        "source": "Production running",
+        "target": "Goods inventory"
+      },
+      {
+        "source": "Goods inventory",
+        "target": "Goods sold"
+      },
+      {
+        "source": "Goods inventory",
+        "target": "Production running"
+      }
+    ]
+  },
+  "response": {
+    "id": 5084,
+    "sample_id": 143,
+    "model": "anthropic/claude-opus-4.5",
+    "task_type": "causal_graph_generation_with_node_names",
+    "corrected_answer": "{\"relationships\": [{\"source\": 1, \"sink\": 3}, {\"source\": 1, \"sink\": 4}, {\"source\": 4, \"sink\": 2}, {\"source\": 2, \"sink\": 3}, {\"source\": 5, \"sink\": 4}, {\"source\": 4, \"sink\": 5}]}"
+  }
+}

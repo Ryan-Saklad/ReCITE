@@ -1,0 +1,48 @@
+{
+  "paper": "https://aclanthology.org/2026.acl-long.1003/",
+  "research_commit": "1e1b3f7f6e276110532e70ada39837dd61e87436",
+  "website_commit": "ebddf78c624a20fefe131dcf14280828ceada012",
+  "dataset": "RyanSaklad/ReCITE",
+  "revision": "ab762f03351381f00fa7daea24d4d2db759dbeb7",
+  "sha256": {
+    "test.parquet": "72b08e2bb4d1f4b440929468c3b06a387d65cd027d79e4524f790a7b3a4bf147",
+    "responses.parquet": "ed686a853a2c495030ab40ad20555da54b10dbdffc7d8d09ebdb658385d0bcbe",
+    "evaluations.parquet": "81c115259a72dc90e6ef9739f48ce880095d363a8db118535f0fa6c642d11f53",
+    "recite_project_page.zip": "438274ebefaf9ce7c30d4574e43ce7a89112b418a7b04b72993b65e5d1141225"
+  },
+  "standard_task": "causal_graph_generation",
+  "named_task": "causal_graph_generation_with_node_names",
+  "primary_judge": "v3",
+  "judges": {
+    "v3": "fine_grained_deepseek/deepseek-v3.2",
+    "flash": "fine_grained_google/gemini-3-flash-preview",
+    "r1": "fine_grained_deepseek/deepseek-r1",
+    "glm": "fine_grained_z-ai/glm-4.7"
+  },
+  "models": {
+    "opus": "anthropic/claude-opus-4.5",
+    "gpt": "openai/gpt-5.2",
+    "gempro": "google/gemini-3-pro-preview",
+    "glm": "z-ai/glm-4.7",
+    "kimi": "moonshotai/kimi-k2-thinking",
+    "flash": "google/gemini-3-flash-preview",
+    "r1": "deepseek/deepseek-r1",
+    "qwq": "qwen/qwq-32b",
+    "qwen": "qwen/qwen2.5-32b-instruct",
+    "llama": "meta-llama/llama-3.1-8b-instruct"
+  },
+  "samples": 292,
+  "evaluations": {"v3": 2899, "flash": 595, "r1": 959, "glm": 66},
+  "named_responses": 2898,
+  "membership": "answers.csv",
+  "fixture_sha256": {
+    "answers.csv": "3cf97ed37744001d21bd49aeabc639f59a453e248c50d7b7ed41d690575a7807",
+    "evaluation-30249.yaml": "3834c81cff6c948fd3ace47d4b2eb0ac35ad4caf108a39a699b60d55e131dd58",
+    "evaluation-31099.yaml": "fc6db9039b877a64217587320b948b1a5f9e4bfaaabc40776c8043ab73260a8b",
+    "named.json": "a8250fea0cc0836c3730d2dcd63f755b9400f3f78d96b181e11d574178ebfc81"
+  },
+  "scoring": {
+    "table_3": "Weighted precision and recall from the primary judge, per-answer F1, population SD. Paper SHD = FP + FN, normalized by max(1, n(n-1)) using the longer node evaluation list.",
+    "table_4": "Use the stored correction when present and unique directed pairs. Historical precision is PR area, recall is the mean of curve coordinates, F1 is computed per answer. SHD counts a reversal as two edits."
+  }
+}
