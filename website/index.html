@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ReCITE: Can Large Language Models Infer Causal Relationships from Real-World Text?</title>
+<meta name="description" content="ReCITE is a benchmark of 292 causal graphs drawn by the authors of real academic papers. Models read the paper's text and rebuild the graph. ACL 2026.">
+<meta property="og:title" content="Can Large Language Models Infer Causal Relationships from Real-World Text?">
+<meta property="og:description" content="A benchmark of 292 causal graphs from real academic papers. ACL 2026.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="assets/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="citation_title" content="Can Large Language Models Infer Causal Relationships from Real-World Text?">
+<meta name="citation_author" content="Saklad, Ryan"><meta name="citation_author" content="Chadha, Aman"><meta name="citation_author" content="Pavlov, Oleg V."><meta name="citation_author" content="Moraffah, Raha">
+<meta name="citation_publication_date" content="2026/07"><meta name="citation_pdf_url" content="https://aclanthology.org/2026.acl-long.1003.pdf">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+<style>
+main{max-width:1040px;margin:auto;padding:0 24px}
+h1{font-size:clamp(28px,4.4vw,44px);line-height:1.12;font-weight:600;letter-spacing:-.015em;margin:0 0 20px;max-width:20em;text-wrap:balance}
+h2{font-size:22px;line-height:1.25;font-weight:600;margin:0 0 16px;text-wrap:balance}
+header{padding:clamp(24px,4vw,44px) 0 32px}
+.brand{display:flex;align-items:center;gap:10px;font-size:23px;font-weight:600;margin-bottom:18px}
+.who{margin:0}.who span{white-space:nowrap}.aff{color:var(--dim);margin:2px 0 24px}
+.links{display:flex;flex-wrap:wrap;gap:8px 28px}h2 span,.aff span{display:inline-block}
+.links a{display:inline-flex;align-items:center;gap:9px;min-height:44px;font-weight:500;text-decoration:none}
+.links a:hover{text-decoration:underline}.links svg,.links img{height:20px;width:auto;flex:none}
+section{padding:36px 0;border-top:1px solid var(--line)}
+select.plain{font-weight:500}
+/* the title wraps instead of being cut; the real menu lies invisible on top of it */
+.paper{display:flex;align-items:baseline;gap:12px;margin:0 0 18px}.paper>span:first-child{flex:none;color:var(--dim)}.whole{position:relative;padding:4px 24px 5px 0;background:var(--arrow) right 1px bottom 14px no-repeat;border-bottom:1px solid var(--mid);font-weight:500;line-height:1.4}.whole select{position:absolute;inset:0;width:100%;height:100%;opacity:0}.whole:focus-within{outline:2px solid var(--hit);outline-offset:2px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.pair h3{display:flex;align-items:center;min-height:38px;font-size:17px;font-weight:500;line-height:1.35;margin:0 0 8px}
+.pair .canvas{height:420px;border:1px solid var(--line);border-radius:10px;overflow:clip;overflow-clip-margin:80px}
+.pair .key{margin:12px 0 0}
+.go{display:flex;flex-wrap:wrap;align-items:center;gap:8px 26px;margin:26px 0 0}.go a{display:inline-flex;align-items:center;min-height:44px;font-weight:500}.go .main{padding:0 20px;border-radius:22px;background:var(--ink);color:var(--bg);text-decoration:none}.go .main:hover{background:var(--hit);color:light-dark(#fff,#0c0e13)}.more{gap:0 26px;margin:2px 0 0}
+.src,.note{font-size:14px;line-height:1.5;color:var(--dim);margin:12px 0 0}
+.abs{max-width:44em;margin:0}
+.tools,.choices,.options{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.tools{gap:10px 16px;margin-bottom:14px}
+.choices{gap:3px}
+.choices button,#filters{font-size:15px;min-height:36px;padding:5px 12px;border-radius:6px;text-decoration:none;color:var(--dim)}
+.choices button:hover,#filters:hover{background:var(--soft);color:var(--ink)}
+.choices button[aria-pressed=true]{background:var(--hitfill);color:light-dark(#1939bd,#c5d1ff)}
+#filters{border:1px solid var(--line);display:flex;gap:10px;align-items:center;color:var(--ink)}
+#filters:after{content:"";width:11px;height:7px;background:var(--arrow)}
+#filters[aria-expanded=true]:after{transform:rotate(180deg)}
+#active-filters:not(:empty){display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+#active-filters button{min-height:34px;padding:0 12px;font:400 14px Plex,system-ui,sans-serif;border-radius:18px;background:var(--soft);text-decoration:none}
+#active-filters button:hover{background:var(--line)}
+#active-filters span{color:var(--dim);margin-left:4px;font-size:16px}
+#options{border-block:1px solid var(--line);padding:12px 0;margin-bottom:14px}
+.options{font-size:15px;margin:5px 0;gap:4px 12px}
+.options>span{width:168px;font-weight:500}
+.options .choices{flex:1}
+#fd button{line-height:1.45}
+#fd small{font-size:13px;display:block;font-weight:400}
+.abs+.abs{margin-top:12px}
+.tools p{margin:0 0 0 auto;color:var(--dim);font-size:15px;font-variant-numeric:tabular-nums}
+#cols,#qn:empty{display:none}
+#qn{margin:8px 0}
+.results-table{overflow-x:auto}
+#src button{min-height:32px;margin-left:10px}
+table{border-collapse:separate;border-spacing:0 2px;width:100%;font-size:15px;font-variant-numeric:tabular-nums}th{font-weight:500;text-align:left;white-space:nowrap;padding:0}
+thead tr:first-child th{font-weight:400;color:var(--dim);font-size:14px;text-align:center}
+thead button{font:inherit;font-weight:400;color:var(--dim);text-decoration:none;padding:0;min-height:34px;white-space:nowrap}thead [aria-sort] button{color:var(--ink);font-weight:600}
+tbody th{padding-right:16px;position:sticky;left:0;background:var(--bg);z-index:1}tbody th a{text-decoration:none}tbody th a:hover{text-decoration:underline}td{height:34px;padding:0}
+.f1{width:34%}.bar{display:flex;align-items:center;gap:8px}.bar i{height:16px;border-radius:0 4px 4px 0;background:var(--hit);flex:none;transition:width .3s}
+.num{text-align:right;padding:0 14px 0 0;width:84px}.cell{text-align:center;padding:0;width:88px;border-left:2px solid var(--bg)}.cell a{display:grid;place-items:center;height:100%;text-decoration:none}.cell a:hover{text-decoration:underline}
+pre{margin:0;padding:18px 20px;background:var(--soft);border-radius:8px;font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}pre span{display:block;padding-left:6ch;text-indent:-6ch}
+.cite{display:flex;justify-content:space-between;align-items:baseline;gap:16px}button{font:500 15px Plex,system-ui,sans-serif;color:inherit;background:none;border:0;padding:0 2px;min-height:44px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:820px){.pair{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){#cols{display:flex;margin-bottom:12px}#res[data-show=pr] .cell,#res[data-show=ex] .num,#res thead tr:first-child{display:none}
+.options{display:block;margin:6px 0 12px}.options>span{display:block;margin-bottom:4px}
+#fd{display:grid;grid-template-columns:repeat(3,1fr);align-items:stretch}
+#fd button{padding:6px 2px}
+#fd small{font-size:12px}
+.choices button,#filters{padding:4px 9px;font-size:14px}.tools{gap:8px}.tools p{font-size:14px}
+.f1{width:auto}.bar i{display:none}.bar{justify-content:flex-end;padding-right:8px}thead .f1{text-align:right;padding-right:8px}}
+@media(max-width:380px){#fd{grid-template-columns:1fr 1fr}.tools p{width:100%;margin-left:0}#res :is(th,td,button){font-size:12px}}
+@media(max-width:560px){body{font-size:16px}main{padding-left:18px;padding-right:18px}.paper{display:block}.whole{display:block}.pair .canvas{height:340px}.links{display:grid;grid-template-columns:repeat(2,max-content);gap:2px 34px}.links a>:first-child{width:30px;object-fit:contain;object-position:left}h2{font-size:21px}pre{padding:14px 16px;font-size:13px}
+table,thead button{font-size:13.5px}tbody th{padding-right:6px;font-size:13.5px}thead tr:first-child .cell{white-space:normal;line-height:1.35;padding:0 0 4px}.f1{width:auto}.bar i{display:none}.bar{justify-content:flex-end;padding-right:4px}thead .f1{text-align:right;padding-right:4px}.num{width:auto;padding:0 0 0 8px}.cell{width:58px}#res[data-show=ex] .f1{padding-right:6px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand"><img src="assets/icon.svg" width="30" height="30" alt="">ReCITE</div>
+<h1>Can Large Language Models Infer Causal Relationships from Real-World Text?</h1>
+<p class="who"><span><a href="https://scholar.google.com/citations?user=-JSlSwYAAAAJ">Ryan Saklad</a><sup>1</sup>,</span> <span><a href="https://scholar.google.com/citations?user=gPGQuBQAAAAJ">Aman Chadha</a><sup>2</sup>,</span> <span><a href="https://scholar.google.com/citations?user=SL17Up8AAAAJ">Oleg Pavlov</a><sup>1</sup>,</span> <span><a href="https://scholar.google.com/citations?user=KwWQgaUAAAAJ">Raha Moraffah</a><sup>1</sup></span></p>
+<p class="aff"><span><sup>1</sup>Worcester Polytechnic Institute,</span> <span><sup>2</sup>Apple (work done outside position at Apple)</span></p>
+<nav class="links" aria-label="Resources">
+<a href="https://aclanthology.org/2026.acl-long.1003/"><img src="assets/acl.svg" alt="">ACL 2026 Main</a>
+<a href="https://github.com/Ryan-Saklad/ReCITE"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>Code</a>
+<a href="https://huggingface.co/datasets/RyanSaklad/ReCITE"><img src="assets/huggingface.svg" alt="">Dataset</a>
+<a href="explore.html"><img src="assets/icon.svg" alt="">Explorer</a>
+</nav>
+</header>
+
+<section aria-labelledby="t1">
+<h2 id="t1">Can a model reconstruct a causal graph from the paper that describes it?</h2>
+<label class="paper"><span>Paper</span><span class="whole"><span id="title"></span><select autocomplete="off" id="paper" aria-label="Paper"></select></span></label>
+<div class="pair" id="examples" hidden>
+<div><h3>The authors’ diagram</h3><div class="canvas"><svg id="a" role="img"></svg></div><div id="ak"></div></div>
+<div><h3><select autocomplete="off" id="model" class="plain" aria-label="Model"></select></h3><div class="canvas"><svg id="b" role="img"></svg></div><div id="bk"></div></div>
+</div>
+<p class="src" id="src" role="status">Loading…</p>
+<p class="go"><a class="main" href="explore.html">Explore all 292 samples</a><a id="open" hidden>Inspect this sample</a></p>
+</section>
+
+<section aria-labelledby="abstract">
+<h2 id="abstract">Abstract</h2>
+<p class="abs">Understanding and inferring causal relationships from texts is a core aspect of human cognition and is essential for advancing large language models (LLMs) towards artificial general intelligence. Existing work evaluating LLM causal reasoning primarily relies on synthetic or simplified texts with explicitly stated causal relationships. These texts typically feature short passages and few causal relations, failing to reflect the complexities of real-world reasoning. In this paper, we investigate whether LLMs are capable of inferring causal relationships from real-world texts. We develop a benchmark drawn from real-world academic literature, which includes diverse texts with respect to length, complexity (different levels of explicitness, number of causal events and relationships), and domain. To the best of our knowledge, our benchmark is the first-ever real-world dataset for this task. Our experiments on this dataset show that LLMs face significant challenges in inferring causal relationships from real-world text, with the best-performing model achieving an average F<sub>1</sub> score of only 0.535. Through systematic analysis across aspects of real-world text (explicitness, number of causal events and relationships, length of text, domain), our benchmark offers targeted insights for further research into advancing LLM causal reasoning.</p>
+</section>
+
+<section aria-labelledby="methodology">
+<h2 id="methodology">Methodology</h2>
+<p class="abs">Each model receives the article text and the number of nodes in the authors’ graph. DeepSeek v3.2 judges the matches between the predicted and reference graphs. F<sub>1</sub> combines node and edge scores. Node P and Node R report node precision and recall. Lower structural Hamming distance (SHD) is better. Explicitness is the share of nodes mentioned directly or implicitly in the text.</p>
+<p class="abs">In a <a href="paper.html#named">second experiment</a>, models receive the node names and predict only the directed edges.</p>
+</section>
+
+<section aria-labelledby="results">
+<h2 id="results">Results</h2>
+<div class="tools">
+<div class="choices" id="ff" role="group" aria-label="Source"></div>
+<button type="button" id="filters" aria-expanded="false" aria-controls="options">Filters</button>
+<button type="button" id="reset" hidden>Clear all</button>
+<p id="n" aria-live="polite">292 samples</p>
+</div>
+<div id="active-filters" role="group" aria-label="Active filters"></div>
+<div id="options" hidden>
+<div class="options"><span id="date-label">Published since</span><div class="choices" role="group" aria-labelledby="date-label" id="fd"></div></div>
+<div class="options"><span id="length-label">Text length (characters)</span><div class="choices" role="group" aria-labelledby="length-label" id="fw"></div></div>
+<div class="options"><span id="size-label">Graph size (nodes)</span><div class="choices" role="group" aria-labelledby="size-label" id="fn"></div></div>
+</div>
+<div class="choices" role="group" aria-label="Columns" id="cols"></div>
+<div class="results-table">
+<table id="res" data-show="pr"><thead>
+<tr><td></td><td class="f1"></td><td class="num" colspan="3"></td><th class="cell" scope="colgroup" colspan="3">F<sub>1</sub> by explicitness</th></tr>
+<tr></tr></thead><tbody></tbody></table>
+</div>
+<p id="qn" class="note"></p>
+<p class="go more"><a href="paper.html">Published results</a><a id="same" href="explore.html">Open in Explorer</a><a id="models" href="explore.html#model=opus&amp;axis=m.gpt&amp;sort=gap.-1">Compare two models</a><a id="judges" href="explore.html#model=r1&amp;axis=j.flash&amp;sort=gap.-1">Compare judges</a></p>
+</section>
+
+<section aria-labelledby="use">
+<div class="cite"><h2 id="use">Use the benchmark</h2><button id="copycode" type="button">Copy code</button></div>
+<pre tabindex="0"><code id="code">from datasets import load_dataset
+
+recite = load_dataset("RyanSaklad/ReCITE", split="test")
+recite[0]["input_text"]  # what the model reads
+recite[0]["edges"]       # the graph it should recover</code></pre>
+<p class="note">Prompts, model runners, the judge and the metrics are in the <a href="https://github.com/Ryan-Saklad/ReCITE">repository</a>.</p>
+</section>
+
+<section aria-labelledby="cite">
+<div class="cite"><h2 id="cite">Citation</h2><button id="copy" type="button">Copy BibTeX</button></div>
+<pre tabindex="0"><code id="bib">@inproceedings{saklad-etal-2026-large,
+    title = "Can Large Language Models Infer Causal Relationships from Real-World Text?",
+    author = "Saklad, Ryan and Chadha, Aman and Pavlov, Oleg V. and Moraffah, Raha",
+    booktitle = "Proceedings of the 64th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)",
+    month = jul,
+    year = "2026",
+    address = "San Diego, California, United States",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2026.acl-long.1003/",
+    doi = "10.18653/v1/2026.acl-long.1003",
+    pages = "21957--21989"
+}</code></pre>
+</section>
+</main>
+<script src="recite.js"></script>
+<script src="home.js"></script>
+</body>
+</html>

@@ -4,6 +4,8 @@ ReCITE (Real-world CausalIty from Textual Evidence) is a benchmark for evaluatin
 
 **Preprint:** [Can Large Language Models Infer Causal Relationships from Real-World Text?](https://arxiv.org/abs/2505.18931)
 
+The [project website](website/README.md) includes the published results and an offline explorer for all 292 articles.
+
 ## Overview
 
 ReCITE evaluates whether LLMs can infer causal relationships from authentic academic texts. Unlike synthetic benchmarks with explicit causal statements, ReCITE uses real papers where causal relationships are often implicit, requiring genuine reasoning to extract.
