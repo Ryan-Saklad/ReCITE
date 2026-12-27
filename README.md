@@ -123,7 +123,7 @@ recite run --models qwen/qwq-32b,openai/gpt-5.2 --max-model-concurrent 2
 # Overwrite existing responses
 recite run qwen/qwq-32b --overwrite
 
-# View your local results (deterministic evaluation)
+# View your local results (fine-grained evaluation)
 recite results
 
 # Export results to JSON
@@ -156,6 +156,24 @@ recite results --source hf --fine-grained
 # View deterministic results (Table 4 - name-assisted)
 recite results --source hf --deterministic --with-nodes
 ```
+
+Fine-grained results and JSON exports default to the Table 3 judge, DeepSeek v3.2, for Hugging Face, SQLite and local Parquet files. To select another judge, use its full model ID. For example, these commands use Gemini 3 Flash on the answers it evaluated.
+
+```bash
+recite results --source hf --judge-model google/gemini-3-flash-preview
+recite export --source hf --judge-model google/gemini-3-flash-preview -o flash.json
+```
+
+```python
+from recite import get_paper_results
+
+primary = get_paper_results()
+flash = get_paper_results(judge_model="google/gemini-3-flash-preview")
+```
+
+`RECITE_JUDGE_MODEL` configures new evaluations. The results API, `recite results`, `recite export` and `recite analyze paper-artifacts` use the paper judge unless you specify a judge explicitly. Static results from `repo="published"` contain only the primary judge for Table 3.
+
+The cross-judge tables in `recite analyze paper-artifacts` compare judges on the same response ID within each task, model and article. They use all available judge pairs, regardless of which judge you select for the single-judge tables.
 
 Example LLM-as-a-Judge output:
 ```

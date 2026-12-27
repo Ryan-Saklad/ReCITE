@@ -396,17 +396,37 @@ def load_evaluations(repo: str = "RyanSaklad/ReCITE") -> list[Evaluation]:
     ]
 
 
+# Results for the paper have a fixed judge, independent of the model used to run new evaluations.
+PAPER_JUDGE_MODEL = "deepseek/deepseek-v3.2"
+
+
+def _result_evaluator_type(evaluator: str, judge_model: str | None) -> str:
+    """Resolve one exact evaluator for a results query across all input sources."""
+    if evaluator != "fine_grained":
+        if judge_model is not None:
+            raise ValueError("A judge model applies only to fine-grained results.")
+        return evaluator
+    judge = PAPER_JUDGE_MODEL if judge_model is None else judge_model.strip()
+    if not judge:
+        raise ValueError("A judge model cannot be empty.")
+    return f"fine_grained_{judge}"
+
+
 def get_paper_results(
     evaluator: str = "fine_grained",
     task_type: str = "causal_graph_generation",
     repo: str = "RyanSaklad/ReCITE",
+    *,
+    judge_model: str | None = None,
 ) -> dict[str, dict]:
-    """Get aggregated results matching the published benchmark tables.
+    """Aggregate one evaluator and task, or read the published tables.
 
     Args:
         evaluator: "graph_similarity", "fine_grained", or "deterministic"
         task_type: "causal_graph_generation" or "causal_graph_generation_with_node_names"
         repo: HuggingFace repository ID, or "published" to use the static tables
+        judge_model: Exact fine-grained judge ID. Defaults to the Table 3 judge,
+            deepseek/deepseek-v3.2. Alternate judges require evaluation records.
 
     Returns:
         Dict mapping model names to their metrics (mean and std)
@@ -424,9 +444,12 @@ def get_paper_results(
     except ImportError:
         raise ImportError("Install numpy: pip install numpy")
 
+    target = _result_evaluator_type(evaluator, judge_model)
     if repo == "published":
         from recite.published_results import PUBLISHED_FINE_GRAINED, PUBLISHED_NAME_ASSISTED
         if evaluator == "fine_grained":
+            if target != f"fine_grained_{PAPER_JUDGE_MODEL}":
+                raise ValueError(f"The published table only contains {PAPER_JUDGE_MODEL} judgments.")
             results: dict[str, dict] = {}
             for model, metrics in PUBLISHED_FINE_GRAINED.items():
                 results[model] = {
@@ -454,14 +477,7 @@ def get_paper_results(
 
     evaluations = load_evaluations(repo)
 
-    # Filter by evaluator type
-    if evaluator == "fine_grained":
-        evals = [e for e in evaluations if e.evaluator_type.startswith("fine_grained")]
-    else:
-        evals = [e for e in evaluations if e.evaluator_type == "graph_similarity"]
-
-    # Filter by task type
-    evals = [e for e in evals if e.task_type == task_type]
+    evals = [e for e in evaluations if e.task_type == task_type and e.evaluator_type == target]
 
     # Group by model and calculate statistics
     results = {}

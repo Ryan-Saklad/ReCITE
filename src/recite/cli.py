@@ -25,7 +25,9 @@ from .benchmark import (
     correct_causal_graph,
 )
 from .dataset import (
+    PAPER_JUDGE_MODEL,
     ReCITEDataset,
+    _result_evaluator_type,
     load_dataset as load_recite_dataset,
     get_paper_results,
     export_to_parquet,
@@ -341,8 +343,9 @@ def _get_results_from_source(
 
     # HuggingFace
     if source_lower in ("huggingface", "hf"):
-        return get_paper_results(evaluator=evaluator, task_type=task_type)
+        return get_paper_results(evaluator=evaluator, task_type=task_type, judge_model=judge_model)
 
+    target = _result_evaluator_type(evaluator, judge_model)
     source_path = Path(source)
 
     # SQLite database
@@ -358,21 +361,12 @@ def _get_results_from_source(
             conn = sqlite3.connect(str(source_path))
             cursor = conn.cursor()
 
-            # Build evaluator_type filter
-            if evaluator == "fine_grained":
-                if judge_model:
-                    eval_filter = f"e.evaluator_type = 'fine_grained_{judge_model}'"
-                else:
-                    eval_filter = "e.evaluator_type LIKE 'fine_grained_%'"
-            else:
-                eval_filter = "e.evaluator_type = 'graph_similarity'"
-
-            cursor.execute(f"""
+            cursor.execute("""
                 SELECT r.model, e.score, e.evaluation_answer
                 FROM benchmark_evaluations e
                 JOIN benchmark_responses r ON e.response_id = r.id
-                WHERE r.task_type = ? AND {eval_filter}
-            """, (task_type,))
+                WHERE r.task_type = ? AND e.evaluator_type = ?
+            """, (task_type, target))
 
             model_scores: dict[str, list[dict]] = {}
             for model, score, answer in cursor.fetchall():
@@ -511,16 +505,7 @@ def _get_results_from_source(
 
         elif evaluations_path.exists():
             df = pd.read_parquet(evaluations_path)
-            df = df[df["task_type"] == task_type]
-
-            if evaluator == "fine_grained":
-                if judge_model:
-                    target_type = f"fine_grained_{judge_model}"
-                    df = df[df["evaluator_type"] == target_type]
-                else:
-                    df = df[df["evaluator_type"].str.contains("fine_grained", na=False)]
-            else:
-                df = df[df["evaluator_type"] == "graph_similarity"]
+            df = df[(df["task_type"] == task_type) & (df["evaluator_type"] == target)]
 
             model_scores: dict[str, list[dict]] = {}
             for _, row in df.iterrows():
@@ -590,7 +575,7 @@ def show_results(args: argparse.Namespace) -> None:
         return
 
     if evaluator == "fine_grained":
-        print(f"\nReCITE Results - Fine-Grained LLM Evaluation")
+        print(f"\nReCITE Results - Fine-Grained LLM Evaluation ({judge_model or PAPER_JUDGE_MODEL})")
         print("Metrics computed from per-node/per-edge labels. SHD = FP + FN edges, Norm SHD = SHD / n(n-1)\n")
 
         headers = ["Model", "Node Prec", "Node Rec", "Edge Prec", "Edge Rec", "F1", "SHD", "Norm SHD", "N"]
@@ -659,7 +644,7 @@ def export_results(args: argparse.Namespace) -> None:
         else "causal_graph_generation"
     )
 
-    results = _get_results_from_source(args.source, evaluator, task_type)
+    results = _get_results_from_source(args.source, evaluator, task_type, args.judge_model)
 
     if not results:
         print("No results found")
@@ -1088,11 +1073,6 @@ def main() -> None:
         help="Show fine-grained LLM evaluation (per-node/per-edge metrics)",
     )
     results_parser.add_argument(
-        "--judge-model",
-        default=None,
-        help="Filter to specific judge model (e.g., 'deepseek/deepseek-v3.2')",
-    )
-    results_parser.add_argument(
         "--format",
         default="rounded_outline",
         choices=["plain", "simple", "github", "grid", "fancy_grid", "pipe", "rounded_outline"],
@@ -1112,6 +1092,11 @@ def main() -> None:
     export_eval_group = export_parser.add_mutually_exclusive_group()
     export_eval_group.add_argument("--deterministic", action="store_true", help="Export deterministic metrics")
     export_eval_group.add_argument("--fine-grained", action="store_true", help="Export fine-grained metrics")
+    for command in (results_parser, export_parser):
+        command.add_argument(
+            "--judge-model",
+            help=f"Select one fine-grained judge by model ID (default: {PAPER_JUDGE_MODEL})",
+        )
     export_parser.set_defaults(func=export_results)
 
     # Export DB to parquet command
@@ -1230,8 +1215,8 @@ def main() -> None:
     )
     artifacts_parser.add_argument(
         "--judge-model",
-        default=DEFAULT_JUDGE_MODEL,
-        help=f"Fine-grained judge model (default: {DEFAULT_JUDGE_MODEL})",
+        default=PAPER_JUDGE_MODEL,
+        help=f"Fine-grained judge model (default: {PAPER_JUDGE_MODEL})",
     )
     artifacts_parser.add_argument("--task-type", default="causal_graph_generation", help="Task type to analyze")
     artifacts_parser.set_defaults(func=analyze_paper_artifacts)
@@ -1281,6 +1266,13 @@ def main() -> None:
     if args.command == "analyze" and getattr(args, "analysis_command", None) is None:
         analyze_parser.print_help()
         sys.exit(1)
+
+    if args.command in ("results", "export") and args.judge_model is not None:
+        if args.deterministic or (args.with_nodes and not args.fine_grained):
+            parser.error("--judge-model applies only to fine-grained results")
+        args.judge_model = args.judge_model.strip()
+        if not args.judge_model:
+            parser.error("--judge-model requires a model ID")
 
     args.func(args)
 

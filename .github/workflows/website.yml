@@ -31,7 +31,7 @@ jobs:
         run: python -m pip install --only-binary=":all:" -r website/tools/requirements.txt
       - name: Compare website data with published results
         run: |
-          python -m pytest -q website/tools \
+          python -m pytest -q website/tools tests/test_judge_selection.py \
             tests/test_paper_alignment.py::test_paper_fine_grained_results_match \
             tests/test_paper_alignment.py::test_paper_name_assisted_results_match
       - name: Check scripts, sample data and paper tables
