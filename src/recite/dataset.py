@@ -429,7 +429,9 @@ def get_paper_results(
             deepseek/deepseek-v3.2. Alternate judges require evaluation records.
 
     Returns:
-        Dict mapping model names to their metrics (mean and std)
+        Per-model metrics and the number of scored answers (`n`). Published
+        lookups also include release coverage. Predictions with no edges
+        count toward `n`. Unreported statistics are None.
 
     Example:
         >>> results = get_paper_results("fine_grained")
@@ -446,30 +448,39 @@ def get_paper_results(
 
     target = _result_evaluator_type(evaluator, judge_model)
     if repo == "published":
-        from recite.published_results import PUBLISHED_FINE_GRAINED, PUBLISHED_NAME_ASSISTED
-        if evaluator == "fine_grained":
+        from .published_results import (
+            NAMED_COVERAGE,
+            PUBLISHED_FINE_GRAINED,
+            PUBLISHED_NAME_ASSISTED,
+            STANDARD_COVERAGE,
+            Coverage,
+        )
+
+        if evaluator == "fine_grained" and task_type == "causal_graph_generation":
             if target != f"fine_grained_{PAPER_JUDGE_MODEL}":
                 raise ValueError(f"The published table only contains {PAPER_JUDGE_MODEL} judgments.")
-            results: dict[str, dict] = {}
-            for model, metrics in PUBLISHED_FINE_GRAINED.items():
-                results[model] = {
-                    key: {"mean": mean, "std": std}
-                    for key, (mean, std) in metrics.items()
+            coverage = STANDARD_COVERAGE
+            results: dict[str, dict] = {
+                model: {key: {"mean": mean, "std": std} for key, (mean, std) in metrics.items()}
+                for model, metrics in PUBLISHED_FINE_GRAINED.items()
+            }
+        elif evaluator == "deterministic" and task_type == "causal_graph_generation_with_node_names":
+            coverage = NAMED_COVERAGE
+            results = {
+                model: {
+                    **{key: {"mean": mean, "std": None} for key, mean in metrics.items()},
+                    "normalized_shd": {"mean": None, "std": None},
                 }
-                results[model]["n"] = 292
-            return results
-        if evaluator == "deterministic" and task_type == "causal_graph_generation_with_node_names":
-            results = {}
-            for model, metrics in PUBLISHED_NAME_ASSISTED.items():
-                results[model] = {
-                    "edge_precision": {"mean": metrics["edge_precision"], "std": 0.0},
-                    "edge_recall": {"mean": metrics["edge_recall"], "std": 0.0},
-                    "f1": {"mean": metrics["f1"], "std": 0.0},
-                    "shd": {"mean": metrics["shd"], "std": 0.0},
-                    "normalized_shd": {"mean": 0.0, "std": 0.0},
-                    "n": 292,
-                }
-            return results
+                for model, metrics in PUBLISHED_NAME_ASSISTED.items()
+            }
+        else:
+            raise ValueError("Published results are available only for the Table 3 and Table 4 tasks.")
+
+        for model, row in results.items():
+            counts = coverage.get(model, Coverage()).counts()
+            row["n"] = counts["total"] - counts["missing"] - counts["unparseable"]
+            row["coverage"] = counts
+        return results
 
     # Handle deterministic evaluation (computed from responses)
     if evaluator == "deterministic":
@@ -854,7 +865,7 @@ def _compute_deterministic_metrics(
 ) -> dict[str, dict]:
     """Compute deterministic metrics (SHD, precision, recall) from stored responses."""
     import numpy as np
-    from .helpers import calculate_full_metrics, nodes_to_node_dict
+    from .helpers import calculate_full_metrics, nodes_to_node_dict, prediction_edges
 
     responses = load_responses(repo)
     dataset = load_dataset(repo)
@@ -868,22 +879,11 @@ def _compute_deterministic_metrics(
 
         sample = sample_lookup[resp.sample_id]
         gt_edges = sample.edges
-        answer = resp.corrected_answer or resp.response_answer
-        if not answer:
+        gen_edges = prediction_edges(resp.corrected_answer or resp.response_answer)
+        if gen_edges is None:
             continue
 
         try:
-            if "```json" in answer:
-                answer = answer.split("```json")[1].split("```")[0]
-            elif "```" in answer:
-                answer = answer.split("```")[1].split("```")[0]
-
-            generated = json.loads(answer)
-            if isinstance(generated, list):
-                generated = {"relationships": generated}
-
-            gen_edges = generated.get("relationships", [])
-
             if task_type == "causal_graph_generation_with_node_names":
                 all_nodes: set[str] = set()
                 for edge in gt_edges:

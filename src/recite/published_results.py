@@ -2,6 +2,42 @@
 
 from __future__ import annotations
 
+from typing import NamedTuple
+
+
+class Coverage(NamedTuple):
+    """Article IDs in the released files. Empty predictions are scored."""
+
+    missing: tuple[int, ...] = ()
+    unparseable: tuple[int, ...] = ()
+    empty: tuple[int, ...] = ()
+
+    def counts(self) -> dict[str, int]:
+        return {
+            "total": ARTICLE_COUNT,
+            "missing": len(self.missing),
+            "unparseable": len(self.unparseable),
+            "empty": len(self.empty),
+        }
+
+
+# Coverage of the ACL release, checked against the response IDs and graphs.
+# A model without an entry has a nonempty prediction for every article.
+ARTICLE_COUNT = 292
+_QWEN = "qwen/qwen2.5-32b-instruct"
+_LLAMA = "meta-llama/llama-3.1-8b-instruct"
+_MISSING = (10, 15, 18, 45, 81, 87, 98, 130, 138, 160, 163, 171, 176, 186, 191, 217, 239, 245, 246, 272, 287)
+STANDARD_COVERAGE = {
+    _QWEN: Coverage(missing=_MISSING),
+    _LLAMA: Coverage(empty=(168,)),
+}
+NAMED_COVERAGE = {
+    _QWEN: Coverage(missing=tuple(sorted((*_MISSING, 231))), empty=(32, 214)),
+    _LLAMA: Coverage(empty=(10, 77, 138, 146, 162, 203, 253, 272)),
+    "moonshotai/kimi-k2-thinking": Coverage(empty=(35, 116, 149)),
+}
+
+
 PUBLISHED_FINE_GRAINED = {
     "anthropic/claude-opus-4.5": {
         "node_precision": (0.972, 0.055),

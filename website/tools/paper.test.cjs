@@ -75,12 +75,13 @@ test('Table 1 and release coverage', () => {
 });
 
 test('Table 3 · 70 means and 70 population standard deviations', () => {
-  for (const [name, ...expected] of table('main', 10)) {
+  for (const [name, answers, ...expected] of table('main', 10)) {
     const k = index(name);
     const actual = [10, 11, 12, 13, 0, 5, 14].map(i => {
       const v = vals(samples, k, i),
         digits = i === 5 ? 1 : 3;
       assert.equal(v.length, models[k].key === 'qwen' ? 271 : 292);
+      assert.equal(+answers, v.length, name);
       return mean(v).toFixed(digits) + ' ± ' + sd(v).toFixed(digits);
     });
     assert.deepEqual(actual, expected, name);
@@ -88,11 +89,12 @@ test('Table 3 · 70 means and 70 population standard deviations', () => {
 });
 
 test('Table 4 · 40 means, including the original curve-based F1 and SHD', () => {
-  for (const [name, ...expected] of table('named', 10)) {
+  for (const [name, answers, ...expected] of table('named', 10)) {
     const k = index(name);
     const actual = [15, 16, 6, 7].map(i => {
       const v = vals(samples, k, i);
       assert.equal(v.length, models[k].key === 'qwen' ? 270 : 292);
+      assert.equal(+answers, v.length, name);
       return mean(v).toFixed(i === 7 ? 1 : 3);
     });
     assert.deepEqual(actual, expected, name);

@@ -36,6 +36,7 @@ def test_explorer_matches_published_results() -> None:
     for model, key in MODELS.items():
         index = keys.index(key)
         scores = [row["m"][index] for row in data["samples"] if row["m"][index] is not None]
+        assert standard[model]["n"] == len(scores)
         for metric, column in STANDARD.items():
             values = [record[column] for record in scores]
             digits = 1 if metric == "shd" else 3
@@ -45,5 +46,8 @@ def test_explorer_matches_published_results() -> None:
 
         for metric, column in NAMED.items():
             values = [record[column] for record in scores if record[column] is not None]
+            assert named[model]["n"] == len(values)
+            assert named[model][metric]["std"] is None
             actual_mean = round(fmean(values), 1 if metric == "shd" else 3)
             assert actual_mean == named[model][metric]["mean"], (model, metric)
+        assert named[model]["normalized_shd"] == {"mean": None, "std": None}
