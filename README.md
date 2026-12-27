@@ -147,7 +147,33 @@ Note: some analysis commands require optional dependencies (e.g., `matplotlib`, 
 
 ### Viewing Published Results
 
-The HuggingFace dataset includes pre-computed model responses and evaluations from the study. View them without running any models:
+Read the printed values from Tables 3 and 4 offline from the command line or Python.
+
+```bash
+recite results --source published
+recite results --source published --with-nodes
+recite export --source published --with-nodes -o table4.json
+```
+
+```python
+from recite import get_paper_results
+
+table3 = get_paper_results(repo="published")
+table4 = get_paper_results("deterministic", "causal_graph_generation_with_node_names", repo="published")
+```
+
+`n` counts scored answers. The published lookup also returns `coverage` for each model. Of the 292 articles, `missing` counts absent responses and `unparseable` counts responses without a readable edge list. An explicit empty list is a prediction with no edges. It counts toward both `empty` and `n`.
+
+| Released answers | Standard (Table 3) | Node names given (Table 4) |
+|---|---:|---:|
+| Qwen 2.5 32B | 271 | 270 |
+| Each of the other nine models | 292 | 292 |
+| Total scored | 2,899 | 2,898 |
+| Of those, predictions with no edges | 1 | 13 |
+
+The paper reports 20 context-window exclusions for Qwen. The release lacks 21 standard responses and 22 names-given responses. Only the names-given task lacks Qwen’s answer for article 231. The files do not identify a cause for every absence.
+
+Table 4 omits standard deviations and normalized SHD. The published lookup returns `None` for those values (`null` in JSON). To compute results from the underlying responses and evaluations, use the Hugging Face dataset.
 
 ```bash
 # View LLM-as-a-Judge results (Table 3)
@@ -186,7 +212,7 @@ Example LLM-as-a-Judge output:
 ╰──────────────────────────────┴──────────────┴─────────────┴──────────────┴─────────────┴──────────────┴───────────┴─────────────┴─────╯
 ```
 
-To cache the published results locally and make the DB the default source:
+To cache the underlying responses and judgments locally and make the DB the default source:
 ```bash
 recite import-hf --db recite_results.db
 export RECITE_RESULTS_SOURCE=recite_results.db

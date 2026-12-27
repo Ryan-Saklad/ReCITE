@@ -341,7 +341,8 @@ def _get_results_from_source(
     """Load results from the specified source (huggingface, .db file, or parquet dir)."""
     source_lower = source.lower()
 
-    # HuggingFace
+    if source_lower == "published":
+        return get_paper_results(evaluator, task_type, repo="published", judge_model=judge_model)
     if source_lower in ("huggingface", "hf"):
         return get_paper_results(evaluator=evaluator, task_type=task_type, judge_model=judge_model)
 
@@ -351,7 +352,9 @@ def _get_results_from_source(
     # SQLite database
     if source_path.suffix == ".db" or (source_path.exists() and source_path.is_file()):
         if evaluator == "deterministic":
-            return get_full_model_metrics(str(source_path), task_type)
+            metrics = get_full_model_metrics(str(source_path), task_type)
+            # Keep the legacy SQLite key for existing JSON consumers.
+            return {model: {**row, "n": row["sample_count"]} for model, row in metrics.items()}
         else:
             # Query directly with SQL filters for efficiency
             from .dataset import _compute_fine_grained_metrics
@@ -416,13 +419,14 @@ def _get_results_from_source(
             print(f"No parquet files found in {source_path}")
             return None
 
-        import pandas as pd
-        from .dataset import ModelResponse, Evaluation, _compute_fine_grained_metrics
         import numpy as np
+        import pandas as pd
+
+        from .dataset import _compute_fine_grained_metrics
 
         if evaluator == "deterministic" and responses_path.exists():
             # Compute deterministic metrics from responses
-            from .helpers import calculate_full_metrics, nodes_to_node_dict
+            from .helpers import calculate_full_metrics, nodes_to_node_dict, prediction_edges
 
             df = pd.read_parquet(responses_path)
             dataset = load_recite_dataset()
@@ -438,22 +442,11 @@ def _get_results_from_source(
 
                 sample = sample_lookup[sample_id]
                 gt_edges = sample.edges
-                answer = row["corrected_answer"] or row["response_answer"]
-                if not answer:
+                gen_edges = prediction_edges(row["corrected_answer"] or row["response_answer"])
+                if gen_edges is None:
                     continue
 
                 try:
-                    if "```json" in answer:
-                        answer = answer.split("```json")[1].split("```")[0]
-                    elif "```" in answer:
-                        answer = answer.split("```")[1].split("```")[0]
-
-                    generated = json.loads(answer)
-                    if isinstance(generated, list):
-                        generated = {"relationships": generated}
-
-                    gen_edges = generated.get("relationships", [])
-
                     if task_type == "causal_graph_generation_with_node_names":
                         all_nodes: set[str] = set()
                         for edge in gt_edges:
@@ -595,8 +588,16 @@ def show_results(args: argparse.Namespace) -> None:
                 data["n"],
             ])
     elif evaluator == "deterministic":
-        print(f"\nReCITE Results - Deterministic Metrics")
-        print("Precision/Recall/F1 computed using CDT metrics, SHD = Structural Hamming Distance\n")
+        if source.lower() == "published":
+            print("\nReCITE Results - Table 4 (node names given)\n")
+        else:
+            print("\nReCITE Results - Deterministic Metrics")
+            print("Precision/Recall/F1 computed using CDT metrics, SHD = Structural Hamming Distance\n")
+
+        def display(metric: dict, digits: int = 3) -> str:
+            mean, std = metric["mean"], metric["std"]
+            value = f"{mean:.{digits}f}"
+            return value if std is None else f"{value}±{std:.{digits}f}"
 
         headers = ["Model", "Precision", "Recall", "F1", "SHD", "N"]
         rows = []
@@ -605,11 +606,11 @@ def show_results(args: argparse.Namespace) -> None:
         ):
             rows.append([
                 model,
-                f"{data['edge_precision']['mean']:.3f}±{data['edge_precision']['std']:.3f}",
-                f"{data['edge_recall']['mean']:.3f}±{data['edge_recall']['std']:.3f}",
-                f"{data['f1']['mean']:.3f}±{data['f1']['std']:.3f}",
-                f"{data['shd']['mean']:.1f}±{data['shd']['std']:.1f}",
-                data.get("n") or data.get("sample_count"),
+                display(data["edge_precision"]),
+                display(data["edge_recall"]),
+                display(data["f1"]),
+                display(data["shd"], 1),
+                data["n"],
             ])
     else:
         print(f"\nReCITE Results - Graph Similarity")
@@ -626,7 +627,9 @@ def show_results(args: argparse.Namespace) -> None:
                 data["n"],
             ])
 
-    print(tabulate(rows, headers=headers, tablefmt=args.format))
+    print(tabulate(
+        rows, headers=headers, tablefmt=args.format, disable_numparse=source.lower() == "published"
+    ))
 
 
 def export_results(args: argparse.Namespace) -> None:
@@ -1058,7 +1061,7 @@ def main() -> None:
     results_parser.add_argument(
         "--source", "-s",
         default=DEFAULT_RESULTS_SOURCE,
-        help="Data source: 'huggingface' (or 'hf'), path to .db file, or path to parquet directory (default: RECITE_RESULTS_SOURCE or RECITE_DB_PATH)",
+        help="Data source: 'published' (Tables 3 and 4), 'hf', SQLite file or Parquet directory",
     )
     results_parser.add_argument("--with-nodes", action="store_true", help="Show name-assisted mode results")
     eval_group = results_parser.add_mutually_exclusive_group()
@@ -1085,7 +1088,7 @@ def main() -> None:
     export_parser.add_argument(
         "--source", "-s",
         default=DEFAULT_RESULTS_SOURCE,
-        help="Data source: 'huggingface' (or 'hf'), path to .db file, or path to parquet directory (default: RECITE_RESULTS_SOURCE or RECITE_DB_PATH)",
+        help="Data source: 'published' (Tables 3 and 4), 'hf', SQLite file or Parquet directory",
     )
     export_parser.add_argument("--output", "-o", help="Output file path")
     export_parser.add_argument("--with-nodes", action="store_true", help="Filter by with-nodes mode")
@@ -1273,6 +1276,12 @@ def main() -> None:
         args.judge_model = args.judge_model.strip()
         if not args.judge_model:
             parser.error("--judge-model requires a model ID")
+
+    if args.command in ("results", "export") and args.source.lower() == "published":
+        if (args.with_nodes and args.fine_grained) or (not args.with_nodes and args.deterministic):
+            parser.error("Use --source published for Table 3 or add --with-nodes for Table 4")
+        if args.judge_model and args.judge_model != PAPER_JUDGE_MODEL:
+            parser.error(f"Published results contain only {PAPER_JUDGE_MODEL} judgments")
 
     args.func(args)
 

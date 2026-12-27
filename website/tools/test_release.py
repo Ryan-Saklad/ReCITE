@@ -11,6 +11,7 @@ import pytest
 from verify_release import FIXTURES, MANIFEST
 
 from recite.dataset import PAPER_JUDGE_MODEL
+from recite.published_results import ARTICLE_COUNT, NAMED_COVERAGE, STANDARD_COVERAGE, Coverage
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 
@@ -44,7 +45,7 @@ def test_release_membership() -> None:
     assert judges[0] == MANIFEST["primary_judge"]
     assert set(judges) == set(MANIFEST["judges"])
     samples = index["samples"]
-    assert len(samples) == MANIFEST["samples"] == 292
+    assert len(samples) == MANIFEST["samples"] == ARTICLE_COUNT == 292
     assert {r["id"] for r in samples} == set(range(1, 295)) - {63, 74}
 
     with (FIXTURES / MANIFEST["membership"]).open(encoding="utf-8", newline="") as stream:
@@ -68,13 +69,20 @@ def test_release_membership() -> None:
         assert len(alternates) == len(sample["o"]), sid
         for key, scores in zip(models, sample["m"], strict=True):
             record = pairs.pop((sid, key), None)
+            model = MANIFEST["models"][key]
+            standard = STANDARD_COVERAGE.get(model, Coverage())
+            named = NAMED_COVERAGE.get(model, Coverage())
+            assert (sid in standard.missing) == (record is None)
+            assert (sid in named.missing) == (record is None or not record["named"])
             assert (scores is not None) == (record is not None), (sid, key)
             if record is None:
                 continue
+            assert (sid in standard.empty) == (not graphs["m"][key]["e"])
             assert record["standard"] and record[judges[0]]
             for judge in judges[1:]:
                 assert ((key, judge) in alternates) == bool(record[judge]), (sid, key, judge)
             graph = graphs["named"].get(key)
+            assert (sid in named.empty) == (graph is not None and not graph["edges"])
             assert (scores[6] is not None) == bool(record["named"]), (sid, key)
             assert (str(graph["id"]) if graph else "") == record["named"], (sid, key)
     assert not pairs

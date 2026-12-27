@@ -573,6 +573,23 @@ def calculate_full_metrics(
     }
 
 
+def prediction_edges(answer: str | None) -> list[dict] | None:
+    """Return the predicted edges, including [], or None for unreadable answers."""
+    if not isinstance(answer, str) or not answer.strip():
+        return None
+    if "```" in answer:
+        fence = "```json" if "```json" in answer else "```"
+        answer = answer.split(fence, 1)[1].split("```", 1)[0]
+    try:
+        graph = json.loads(answer)
+    except json.JSONDecodeError:
+        return None
+    edges = graph.get("relationships") if isinstance(graph, dict) else graph
+    if not isinstance(edges, list) or not all(isinstance(edge, dict) for edge in edges):
+        return None
+    return edges
+
+
 def get_full_model_metrics(
     db_path: str | None = None,
     task_type: str | None = None,
@@ -585,7 +602,7 @@ def get_full_model_metrics(
     # Try schema with sample_id joins, fall back to causal_graph_id joins.
     try:
         query = '''
-            SELECT br.model, COALESCE(br.corrected_answer, br.response_answer) as answer,
+            SELECT br.model, COALESCE(NULLIF(br.corrected_answer, ''), br.response_answer) as answer,
                    cg.corrected_json, br.task_type
             FROM benchmark_responses br
             JOIN causal_graphs cg ON br.sample_id = cg.sample_id
@@ -599,7 +616,7 @@ def get_full_model_metrics(
     except sqlite3.OperationalError:
         # Fallback schema: causal_graph_id, evaluation_type
         query = '''
-            SELECT br.model, COALESCE(br.corrected_answer, br.response_answer) as answer,
+            SELECT br.model, COALESCE(NULLIF(br.corrected_answer, ''), br.response_answer) as answer,
                    cg.corrected_json, br.evaluation_type
             FROM benchmark_responses br
             JOIN causal_graphs cg ON br.causal_graph_id = cg.id
@@ -617,21 +634,12 @@ def get_full_model_metrics(
     model_metrics: dict[str, dict[str, list[float]]] = {}
 
     for model, answer, ground_truth, row_task_type in results:
-        if not answer or not ground_truth:
+        edges = prediction_edges(answer)
+        if edges is None or not ground_truth:
             continue
 
         try:
-            if "```json" in answer:
-                answer = answer.split("```json")[1].split("```")[0]
-            elif "```" in answer:
-                answer = answer.split("```")[1].split("```")[0]
-
-            generated_data = json.loads(answer)
             ground_truth_data = json.loads(ground_truth)
-
-            if isinstance(generated_data, list):
-                generated_data = {"relationships": generated_data}
-
             if row_task_type == "causal_graph_generation_with_node_names":
                 gt_variables: set[str] = set()
                 for rel in ground_truth_data:
@@ -641,7 +649,7 @@ def get_full_model_metrics(
                 node_dict = nodes_to_node_dict(gt_variables)
                 id_to_name = {node["id"]: node["name"] for node in node_dict["nodes"]}
 
-                for rel in generated_data.get("relationships", []):
+                for rel in edges:
                     if isinstance(rel.get("source"), int):
                         rel["source"] = id_to_name.get(rel["source"], str(rel["source"]))
                     if isinstance(rel.get("sink"), int):
@@ -649,10 +657,7 @@ def get_full_model_metrics(
                     if isinstance(rel.get("target"), int):
                         rel["target"] = id_to_name.get(rel["target"], str(rel["target"]))
 
-            metrics = calculate_full_metrics(
-                ground_truth_data,
-                generated_data.get("relationships", [])
-            )
+            metrics = calculate_full_metrics(ground_truth_data, edges)
 
             if model not in model_metrics:
                 model_metrics[model] = {

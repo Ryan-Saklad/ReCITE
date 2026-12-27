@@ -57,45 +57,45 @@ strong{font-weight:600;color:var(--hit)}
 </header>
 <section aria-labelledby="performance"><h2 id="performance">Model performance</h2>
 <article><h3 id="main">Reconstructing the graph from text <span>Table 3</span></h3>
-<p>Models receive the article text and the expected number of nodes. DeepSeek v3.2 judges the predictions. Each cell shows the mean ± standard deviation. Lower SHD is better.</p>
+<p>Models receive the article text and the expected number of nodes. DeepSeek v3.2 judges the predictions. Scores show the mean ± standard deviation. Lower SHD is better.</p>
 <div class="scroll" tabindex="0" role="region" aria-labelledby="main"><table id="t-main">
-<thead><tr><th scope="col">Model</th><th scope="col">Node precision</th><th scope="col">Node recall</th><th scope="col">Edge precision</th><th scope="col">Edge recall</th><th scope="col">F₁</th><th scope="col">SHD</th><th scope="col">Norm. SHD</th></tr></thead>
+<thead><tr><th scope="col">Model</th><th scope="col">Answers</th><th scope="col">Node precision</th><th scope="col">Node recall</th><th scope="col">Edge precision</th><th scope="col">Edge recall</th><th scope="col">F₁</th><th scope="col">SHD</th><th scope="col">Norm. SHD</th></tr></thead>
 <tbody>
-<tr><th scope="row"><a href="explore.html#model=opus&amp;metric=F1">Claude Opus 4.5</a></th><td><strong>0.972 ± 0.055</strong></td><td><strong>0.571 ± 0.215</strong></td><td>0.853 ± 0.154</td><td>0.305 ± 0.208</td><td><strong>0.535 ± 0.202</strong></td><td><strong>47.0 ± 36.5</strong></td><td>0.108 ± 0.091</td></tr>
-<tr><th scope="row"><a href="explore.html#model=gpt&amp;metric=F1">GPT 5.2</a></th><td>0.960 ± 0.070</td><td>0.524 ± 0.214</td><td>0.804 ± 0.160</td><td><strong>0.309 ± 0.205</strong></td><td>0.510 ± 0.201</td><td>58.5 ± 45.1</td><td>0.130 ± 0.094</td></tr>
-<tr><th scope="row"><a href="explore.html#model=gempro&amp;metric=F1">Gemini 3 Pro</a></th><td>0.980 ± 0.050</td><td>0.527 ± 0.232</td><td><strong>0.865 ± 0.152</strong></td><td>0.281 ± 0.215</td><td>0.501 ± 0.221</td><td>48.3 ± 37.2</td><td>0.114 ± 0.101</td></tr>
-<tr><th scope="row"><a href="explore.html#model=glm&amp;metric=F1">GLM 4.7</a></th><td>0.970 ± 0.085</td><td>0.524 ± 0.226</td><td>0.808 ± 0.169</td><td>0.274 ± 0.199</td><td>0.493 ± 0.210</td><td>50.8 ± 37.8</td><td>0.116 ± 0.089</td></tr>
-<tr><th scope="row"><a href="explore.html#model=kimi&amp;metric=F1">Kimi K2</a></th><td>0.950 ± 0.079</td><td>0.508 ± 0.221</td><td>0.778 ± 0.177</td><td>0.253 ± 0.189</td><td>0.471 ± 0.197</td><td>54.7 ± 44.6</td><td>0.126 ± 0.100</td></tr>
-<tr><th scope="row"><a href="explore.html#model=flash&amp;metric=F1">Gemini 3 Flash</a></th><td>0.962 ± 0.096</td><td>0.501 ± 0.234</td><td>0.818 ± 0.164</td><td>0.255 ± 0.210</td><td>0.469 ± 0.218</td><td>50.2 ± 36.4</td><td>0.119 ± 0.098</td></tr>
-<tr><th scope="row"><a href="explore.html#model=r1&amp;metric=F1">DeepSeek R1</a></th><td>0.955 ± 0.086</td><td>0.504 ± 0.204</td><td>0.773 ± 0.181</td><td>0.231 ± 0.182</td><td>0.460 ± 0.186</td><td>50.9 ± 36.0</td><td>0.122 ± 0.100</td></tr>
-<tr><th scope="row"><a href="explore.html#model=qwq&amp;metric=F1">QwQ 32B</a></th><td>0.944 ± 0.088</td><td>0.481 ± 0.209</td><td>0.730 ± 0.221</td><td>0.209 ± 0.167</td><td>0.432 ± 0.183</td><td>51.0 ± 37.1</td><td>0.117 ± 0.090</td></tr>
-<tr><th scope="row"><a href="explore.html#model=qwen&amp;metric=F1">Qwen 2.5 32B</a></th><td>0.925 ± 0.109</td><td>0.431 ± 0.219</td><td>0.686 ± 0.222</td><td>0.180 ± 0.161</td><td>0.386 ± 0.192</td><td>49.9 ± 31.6</td><td>0.107 ± 0.085</td></tr>
-<tr><th scope="row"><a href="explore.html#model=llama&amp;metric=F1">Llama 3.1 8B</a></th><td>0.916 ± 0.156</td><td>0.341 ± 0.205</td><td>0.615 ± 0.256</td><td>0.111 ± 0.130</td><td>0.295 ± 0.171</td><td>51.8 ± 30.9</td><td><strong>0.103 ± 0.080</strong></td></tr>
+<tr><th scope="row"><a href="explore.html#model=opus&amp;metric=F1">Claude Opus 4.5</a></th><td>292</td><td><strong>0.972 ± 0.055</strong></td><td><strong>0.571 ± 0.215</strong></td><td>0.853 ± 0.154</td><td>0.305 ± 0.208</td><td><strong>0.535 ± 0.202</strong></td><td><strong>47.0 ± 36.5</strong></td><td>0.108 ± 0.091</td></tr>
+<tr><th scope="row"><a href="explore.html#model=gpt&amp;metric=F1">GPT 5.2</a></th><td>292</td><td>0.960 ± 0.070</td><td>0.524 ± 0.214</td><td>0.804 ± 0.160</td><td><strong>0.309 ± 0.205</strong></td><td>0.510 ± 0.201</td><td>58.5 ± 45.1</td><td>0.130 ± 0.094</td></tr>
+<tr><th scope="row"><a href="explore.html#model=gempro&amp;metric=F1">Gemini 3 Pro</a></th><td>292</td><td>0.980 ± 0.050</td><td>0.527 ± 0.232</td><td><strong>0.865 ± 0.152</strong></td><td>0.281 ± 0.215</td><td>0.501 ± 0.221</td><td>48.3 ± 37.2</td><td>0.114 ± 0.101</td></tr>
+<tr><th scope="row"><a href="explore.html#model=glm&amp;metric=F1">GLM 4.7</a></th><td>292</td><td>0.970 ± 0.085</td><td>0.524 ± 0.226</td><td>0.808 ± 0.169</td><td>0.274 ± 0.199</td><td>0.493 ± 0.210</td><td>50.8 ± 37.8</td><td>0.116 ± 0.089</td></tr>
+<tr><th scope="row"><a href="explore.html#model=kimi&amp;metric=F1">Kimi K2</a></th><td>292</td><td>0.950 ± 0.079</td><td>0.508 ± 0.221</td><td>0.778 ± 0.177</td><td>0.253 ± 0.189</td><td>0.471 ± 0.197</td><td>54.7 ± 44.6</td><td>0.126 ± 0.100</td></tr>
+<tr><th scope="row"><a href="explore.html#model=flash&amp;metric=F1">Gemini 3 Flash</a></th><td>292</td><td>0.962 ± 0.096</td><td>0.501 ± 0.234</td><td>0.818 ± 0.164</td><td>0.255 ± 0.210</td><td>0.469 ± 0.218</td><td>50.2 ± 36.4</td><td>0.119 ± 0.098</td></tr>
+<tr><th scope="row"><a href="explore.html#model=r1&amp;metric=F1">DeepSeek R1</a></th><td>292</td><td>0.955 ± 0.086</td><td>0.504 ± 0.204</td><td>0.773 ± 0.181</td><td>0.231 ± 0.182</td><td>0.460 ± 0.186</td><td>50.9 ± 36.0</td><td>0.122 ± 0.100</td></tr>
+<tr><th scope="row"><a href="explore.html#model=qwq&amp;metric=F1">QwQ 32B</a></th><td>292</td><td>0.944 ± 0.088</td><td>0.481 ± 0.209</td><td>0.730 ± 0.221</td><td>0.209 ± 0.167</td><td>0.432 ± 0.183</td><td>51.0 ± 37.1</td><td>0.117 ± 0.090</td></tr>
+<tr><th scope="row"><a href="explore.html#model=qwen&amp;metric=F1">Qwen 2.5 32B</a></th><td>271</td><td>0.925 ± 0.109</td><td>0.431 ± 0.219</td><td>0.686 ± 0.222</td><td>0.180 ± 0.161</td><td>0.386 ± 0.192</td><td>49.9 ± 31.6</td><td>0.107 ± 0.085</td></tr>
+<tr><th scope="row"><a href="explore.html#model=llama&amp;metric=F1">Llama 3.1 8B</a></th><td>292</td><td>0.916 ± 0.156</td><td>0.341 ± 0.205</td><td>0.615 ± 0.256</td><td>0.111 ± 0.130</td><td>0.295 ± 0.171</td><td>51.8 ± 30.9</td><td><strong>0.103 ± 0.080</strong></td></tr>
 </tbody></table></div>
 <a class="jump" href="explore.html">Explore graph reconstruction →</a>
 </article>
 <article><h3 id="named">Predicting edges with node names given <span>Table 4</span></h3>
 <p>Each model receives the node names and predicts the directed edges.</p>
 <div class="scroll" tabindex="0" role="region" aria-labelledby="named"><table id="t-named">
-<thead><tr><th scope="col">Model</th><th scope="col">Precision</th><th scope="col">Recall</th><th scope="col">F₁</th><th scope="col">SHD</th></tr></thead>
+<thead><tr><th scope="col">Model</th><th scope="col">Answers</th><th scope="col">Precision</th><th scope="col">Recall</th><th scope="col">F₁</th><th scope="col">SHD</th></tr></thead>
 <tbody>
-<tr><th scope="row"><a href="explore.html#model=opus&amp;metric=named">Claude Opus 4.5</a></th><td><strong>0.582</strong></td><td><strong>0.536</strong></td><td><strong>0.551</strong></td><td><strong>35.6</strong></td></tr>
-<tr><th scope="row"><a href="explore.html#model=gempro&amp;metric=named">Gemini 3 Pro</a></th><td>0.567</td><td>0.531</td><td>0.538</td><td>35.8</td></tr>
-<tr><th scope="row"><a href="explore.html#model=flash&amp;metric=named">Gemini 3 Flash</a></th><td>0.552</td><td>0.526</td><td>0.528</td><td>37.8</td></tr>
-<tr><th scope="row"><a href="explore.html#model=gpt&amp;metric=named">GPT 5.2</a></th><td>0.537</td><td>0.521</td><td>0.520</td><td>42.6</td></tr>
-<tr><th scope="row"><a href="explore.html#model=kimi&amp;metric=named">Kimi K2</a></th><td>0.515</td><td>0.513</td><td>0.505</td><td>45.2</td></tr>
-<tr><th scope="row"><a href="explore.html#model=glm&amp;metric=named">GLM 4.7</a></th><td>0.517</td><td>0.514</td><td>0.505</td><td>41.0</td></tr>
-<tr><th scope="row"><a href="explore.html#model=r1&amp;metric=named">DeepSeek R1</a></th><td>0.513</td><td>0.512</td><td>0.502</td><td>40.6</td></tr>
-<tr><th scope="row"><a href="explore.html#model=qwq&amp;metric=named">QwQ 32B</a></th><td>0.483</td><td>0.501</td><td>0.481</td><td>41.0</td></tr>
-<tr><th scope="row"><a href="explore.html#model=qwen&amp;metric=named">Qwen 2.5 32B</a></th><td>0.290</td><td>0.435</td><td>0.332</td><td>51.0</td></tr>
-<tr><th scope="row"><a href="explore.html#model=llama&amp;metric=named">Llama 3.1 8B</a></th><td>0.218</td><td>0.409</td><td>0.266</td><td>62.9</td></tr>
+<tr><th scope="row"><a href="explore.html#model=opus&amp;metric=named">Claude Opus 4.5</a></th><td>292</td><td><strong>0.582</strong></td><td><strong>0.536</strong></td><td><strong>0.551</strong></td><td><strong>35.6</strong></td></tr>
+<tr><th scope="row"><a href="explore.html#model=gempro&amp;metric=named">Gemini 3 Pro</a></th><td>292</td><td>0.567</td><td>0.531</td><td>0.538</td><td>35.8</td></tr>
+<tr><th scope="row"><a href="explore.html#model=flash&amp;metric=named">Gemini 3 Flash</a></th><td>292</td><td>0.552</td><td>0.526</td><td>0.528</td><td>37.8</td></tr>
+<tr><th scope="row"><a href="explore.html#model=gpt&amp;metric=named">GPT 5.2</a></th><td>292</td><td>0.537</td><td>0.521</td><td>0.520</td><td>42.6</td></tr>
+<tr><th scope="row"><a href="explore.html#model=kimi&amp;metric=named">Kimi K2</a></th><td>292</td><td>0.515</td><td>0.513</td><td>0.505</td><td>45.2</td></tr>
+<tr><th scope="row"><a href="explore.html#model=glm&amp;metric=named">GLM 4.7</a></th><td>292</td><td>0.517</td><td>0.514</td><td>0.505</td><td>41.0</td></tr>
+<tr><th scope="row"><a href="explore.html#model=r1&amp;metric=named">DeepSeek R1</a></th><td>292</td><td>0.513</td><td>0.512</td><td>0.502</td><td>40.6</td></tr>
+<tr><th scope="row"><a href="explore.html#model=qwq&amp;metric=named">QwQ 32B</a></th><td>292</td><td>0.483</td><td>0.501</td><td>0.481</td><td>41.0</td></tr>
+<tr><th scope="row"><a href="explore.html#model=qwen&amp;metric=named">Qwen 2.5 32B</a></th><td>270</td><td>0.290</td><td>0.435</td><td>0.332</td><td>51.0</td></tr>
+<tr><th scope="row"><a href="explore.html#model=llama&amp;metric=named">Llama 3.1 8B</a></th><td>292</td><td>0.218</td><td>0.409</td><td>0.266</td><td>62.9</td></tr>
 </tbody></table></div>
 <a class="jump" href="explore.html#metric=named">Explore predictions with node names given →</a>
 </article>
 </section>
 <section aria-labelledby="coverage"><h2 id="coverage">Dataset</h2>
 <article><h3 id="dataset">Dataset statistics <span>Table 1</span></h3>
-<p>ReCITE contains 292 samples. Explicitness counts direct and implicit mentions across labeled nodes. 20 samples exceeded Qwen 2.5 32B’s context window.</p>
+<p>ReCITE contains 292 samples. Explicitness counts direct and implicit mentions across labeled nodes. The paper reports 20 context-window exclusions for Qwen 2.5 32B.</p>
 <div class="scroll" tabindex="0" role="region" aria-labelledby="dataset"><table id="t-dataset">
 <thead><tr><th scope="col">Attribute</th><th scope="col">Mean ± SD</th><th scope="col">Range</th></tr></thead>
 <tbody>
