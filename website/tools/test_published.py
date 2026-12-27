@@ -6,7 +6,7 @@ from statistics import fmean, pstdev
 
 from build_paper import MODELS
 
-from recite.published_results import PUBLISHED_FINE_GRAINED, PUBLISHED_NAME_ASSISTED
+from recite import get_paper_results
 
 # Index slots used by the Explorer for the two experiments.
 STANDARD = {
@@ -27,7 +27,11 @@ def test_explorer_matches_published_results() -> None:
     data = json.loads(text.removeprefix("RECITE.index(").removesuffix(")"))
     keys = [model["key"] for model in data["models"]]
     assert set(keys) == set(MODELS.values())
-    assert MODELS.keys() == PUBLISHED_FINE_GRAINED.keys() == PUBLISHED_NAME_ASSISTED.keys()
+    standard = get_paper_results("fine_grained", repo="published")
+    named = get_paper_results(
+        "deterministic", "causal_graph_generation_with_node_names", repo="published"
+    )
+    assert MODELS.keys() == standard.keys() == named.keys()
 
     for model, key in MODELS.items():
         index = keys.index(key)
@@ -36,9 +40,10 @@ def test_explorer_matches_published_results() -> None:
             values = [record[column] for record in scores]
             digits = 1 if metric == "shd" else 3
             actual = round(fmean(values), digits), round(pstdev(values), digits)
-            assert actual == PUBLISHED_FINE_GRAINED[model][metric], (model, metric)
+            published = standard[model][metric]
+            assert actual == (published["mean"], published["std"]), (model, metric)
 
         for metric, column in NAMED.items():
             values = [record[column] for record in scores if record[column] is not None]
             actual_mean = round(fmean(values), 1 if metric == "shd" else 3)
-            assert actual_mean == PUBLISHED_NAME_ASSISTED[model][metric], (model, metric)
+            assert actual_mean == named[model][metric]["mean"], (model, metric)

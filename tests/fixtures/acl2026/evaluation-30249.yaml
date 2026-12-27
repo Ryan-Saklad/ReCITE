@@ -1,0 +1,149 @@
+edge_precision_evaluations:
+- edge_number: 1
+  graph_evaluation:
+    abstraction_label: ABSTRACTION_ALIGNED
+    directionality_label: DIRECTION_CORRECT
+    presence_label: PRESENCE_STRONG_MATCH
+  text_evaluation:
+    abstraction_label: ABSTRACTION_ALIGNED
+    inference_label: INFERENCE_NA
+    presence_label: PRESENCE_GRAPH_ONLY
+- edge_number: 2
+  graph_evaluation:
+    abstraction_label: ABSTRACTION_NA
+    directionality_label: DIRECTION_NA
+    presence_label: PRESENCE_NO_MATCH
+  text_evaluation:
+    abstraction_label: ABSTRACTION_BROADER
+    inference_label: INFERENCE_DIRECT
+    presence_label: PRESENCE_EXPLICIT
+- edge_number: 3
+  graph_evaluation:
+    abstraction_label: ABSTRACTION_NA
+    directionality_label: DIRECTION_NA
+    presence_label: PRESENCE_NO_MATCH
+  text_evaluation:
+    abstraction_label: ABSTRACTION_BROADER
+    inference_label: INFERENCE_DIRECT
+    presence_label: PRESENCE_EXPLICIT
+- edge_number: 4
+  graph_evaluation:
+    abstraction_label: ABSTRACTION_NA
+    directionality_label: DIRECTION_NA
+    presence_label: PRESENCE_NO_MATCH
+  text_evaluation:
+    abstraction_label: ABSTRACTION_BROADER
+    inference_label: INFERENCE_DIRECT
+    presence_label: PRESENCE_EXPLICIT
+- edge_number: 5
+  graph_evaluation:
+    abstraction_label: ABSTRACTION_NA
+    directionality_label: DIRECTION_NA
+    presence_label: PRESENCE_NO_MATCH
+  text_evaluation:
+    abstraction_label: ABSTRACTION_NA
+    inference_label: INFERENCE_NA
+    presence_label: PRESENCE_NO_MATCH
+edge_recall_evaluations:
+- abstraction_label: ABSTRACTION_BROADER
+  directionality_label: DIRECTION_REVERSED
+  edge_number: 1
+  importance_label: IMPORTANCE_CONNECTING
+  presence_label: PRESENCE_WEAK_MATCH
+- abstraction_label: ABSTRACTION_ALIGNED
+  directionality_label: DIRECTION_CORRECT
+  edge_number: 2
+  importance_label: IMPORTANCE_CONNECTING
+  presence_label: PRESENCE_STRONG_MATCH
+- abstraction_label: ABSTRACTION_NA
+  directionality_label: DIRECTION_MISSING
+  edge_number: 3
+  importance_label: IMPORTANCE_CONNECTING
+  presence_label: PRESENCE_NO_MATCH
+- abstraction_label: ABSTRACTION_NA
+  directionality_label: DIRECTION_MISSING
+  edge_number: 4
+  importance_label: IMPORTANCE_CONNECTING
+  presence_label: PRESENCE_NO_MATCH
+- abstraction_label: ABSTRACTION_NA
+  directionality_label: DIRECTION_MISSING
+  edge_number: 5
+  importance_label: IMPORTANCE_CONNECTING
+  presence_label: PRESENCE_NO_MATCH
+- abstraction_label: ABSTRACTION_NA
+  directionality_label: DIRECTION_MISSING
+  edge_number: 6
+  importance_label: IMPORTANCE_CONNECTING
+  presence_label: PRESENCE_NO_MATCH
+node_precision_evaluations:
+- graph_evaluation:
+    abstraction_label: ABSTRACTION_ALIGNED
+    presence_label: PRESENCE_STRONG_MATCH
+    semantic_label: SEMANTIC_STRONG
+  node_number: 1
+  text_evaluation:
+    abstraction_label: ABSTRACTION_ALIGNED
+    presence_label: PRESENCE_STRONG_MATCH
+    semantic_label: SEMANTIC_STRONG
+- graph_evaluation:
+    abstraction_label: ABSTRACTION_BROADER
+    presence_label: PRESENCE_WEAK_MATCH
+    semantic_label: SEMANTIC_MODERATE
+  node_number: 2
+  text_evaluation:
+    abstraction_label: ABSTRACTION_ALIGNED
+    presence_label: PRESENCE_STRONG_MATCH
+    semantic_label: SEMANTIC_STRONG
+- graph_evaluation:
+    abstraction_label: ABSTRACTION_BROADER
+    presence_label: PRESENCE_STRONG_MATCH
+    semantic_label: SEMANTIC_STRONG
+  node_number: 3
+  text_evaluation:
+    abstraction_label: ABSTRACTION_ALIGNED
+    presence_label: PRESENCE_STRONG_MATCH
+    semantic_label: SEMANTIC_STRONG
+- graph_evaluation:
+    abstraction_label: ABSTRACTION_NA
+    presence_label: PRESENCE_NO_MATCH
+    semantic_label: SEMANTIC_NA
+  node_number: 4
+  text_evaluation:
+    abstraction_label: ABSTRACTION_ALIGNED
+    presence_label: PRESENCE_STRONG_MATCH
+    semantic_label: SEMANTIC_STRONG
+- graph_evaluation:
+    abstraction_label: ABSTRACTION_NA
+    presence_label: PRESENCE_NO_MATCH
+    semantic_label: SEMANTIC_NA
+  node_number: 5
+  text_evaluation:
+    abstraction_label: ABSTRACTION_ALIGNED
+    presence_label: PRESENCE_STRONG_MATCH
+    semantic_label: SEMANTIC_STRONG
+node_recall_evaluations:
+- abstraction_label: ABSTRACTION_NA
+  importance_label: IMPORTANCE_INTERMEDIATE
+  node_number: 1
+  presence_label: PRESENCE_NO_MATCH
+  semantic_label: SEMANTIC_NA
+- abstraction_label: ABSTRACTION_BROADER
+  importance_label: IMPORTANCE_CORE
+  node_number: 2
+  presence_label: PRESENCE_WEAK_MATCH
+  semantic_label: SEMANTIC_PARTIAL
+- abstraction_label: ABSTRACTION_ALIGNED
+  importance_label: IMPORTANCE_CORE
+  node_number: 3
+  presence_label: PRESENCE_STRONG_MATCH
+  semantic_label: SEMANTIC_COMPLETE
+- abstraction_label: ABSTRACTION_BROADER
+  importance_label: IMPORTANCE_CORE
+  node_number: 4
+  presence_label: PRESENCE_WEAK_MATCH
+  semantic_label: SEMANTIC_PARTIAL
+- abstraction_label: ABSTRACTION_NARROWER
+  importance_label: IMPORTANCE_CORE
+  node_number: 5
+  presence_label: PRESENCE_WEAK_MATCH
+  semantic_label: SEMANTIC_PARTIAL

@@ -34,6 +34,8 @@ uv pip install -e ".[dev]"
 uv run -m pytest
 ```
 
+The [ACL 2026 release fixtures](tests/fixtures/acl2026/README.md) document the source revisions, response IDs and worked examples for checking the published scores.
+
 For API-based benchmarking, set your OpenRouter API key:
 ```bash
 export OPENROUTER_API_KEY=your_key_here
