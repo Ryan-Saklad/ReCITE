@@ -10,6 +10,8 @@ import build_paper
 import pytest
 from verify_release import FIXTURES, MANIFEST
 
+from recite.dataset import PAPER_JUDGE_MODEL
+
 DATA = Path(__file__).resolve().parents[1] / "data"
 
 
@@ -25,6 +27,7 @@ def test_release_sources() -> None:
     }
     assert MANIFEST["models"] == {key: name for name, key in build_paper.MODELS.items()}
     assert MANIFEST["judges"][MANIFEST["primary_judge"]] == build_paper.PRIMARY
+    assert build_paper.PRIMARY == f"fine_grained_{PAPER_JUDGE_MODEL}"
     assert MANIFEST["standard_task"] == "causal_graph_generation"
     assert MANIFEST["named_task"] == build_paper.NAMED
     for name, digest in MANIFEST["fixture_sha256"].items():

@@ -26,7 +26,7 @@ To run the same checks locally, use Python 3.13 and Node.js 24 from the reposito
 python3.13 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r website/tools/requirements.txt
-python -m pytest -q website/tools \
+python -m pytest -q website/tools tests/test_judge_selection.py \
   tests/test_paper_alignment.py::test_paper_fine_grained_results_match \
   tests/test_paper_alignment.py::test_paper_name_assisted_results_match
 node --check website/recite.js

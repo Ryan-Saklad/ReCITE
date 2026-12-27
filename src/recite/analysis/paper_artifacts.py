@@ -10,13 +10,15 @@ import numpy as np
 import pandas as pd
 
 from recite import load_dataset
+from recite.analysis.judge_comparison import JudgeScores, load_judge_scores
+from recite.dataset import PAPER_JUDGE_MODEL
 from recite.helpers import (
+    get_default_db_path,
+    get_default_output_dir,
     get_full_model_metrics,
     get_model_display_name,
-    get_default_db_path,
-    get_default_judge_model,
-    get_default_output_dir,
 )
+
 
 def _lenient_explicitness(explicitness: float) -> float:
     """Lenient explicitness: use the overall explicitness score directly."""
@@ -447,77 +449,11 @@ def _generate_size_vs_explicitness(
     plt.close()
 
 
-def _generate_judge_comparison(
-    db_path: str,
-    task_type: str,
-    out_path: Path,
-) -> pd.DataFrame:
-    """Compare F1 scores across different fine-grained judges for the same samples.
-
-    Args:
-        db_path: Path to the SQLite database
-        task_type: The task type to filter by
-        out_path: Path to save the figure
-
-    Returns:
-        DataFrame with correlation statistics between judge pairs
-    """
-    import sqlite3
-    import yaml
-    import re
+def _generate_judge_comparison(scores: JudgeScores, out_path: Path) -> pd.DataFrame:
+    """Compare judges on the same responses."""
     from scipy import stats
-    from collections import defaultdict
 
-    try:
-        from yaml import CSafeLoader as YAMLLoader
-    except ImportError:
-        from yaml import SafeLoader as YAMLLoader
-
-    from recite.dataset import _get_overall_scores
-
-    conn = sqlite3.connect(db_path)
-    cursor = conn.cursor()
-
-    cursor.execute('''
-        SELECT r.model, r.sample_id, e.evaluator_type, e.evaluation_answer
-        FROM benchmark_evaluations e
-        JOIN benchmark_responses r ON e.response_id = r.id
-        WHERE r.task_type = ?
-        AND e.evaluator_type LIKE 'fine_grained_%'
-    ''', (task_type,))
-
-    rows = cursor.fetchall()
-    conn.close()
-
-    # Parse F1 scores: {(model, sample_id): {judge: f1}}
-    scores = defaultdict(dict)
-    judge_names = set()
-
-    for model, sample_id, evaluator, answer in rows:
-        if not answer:
-            continue
-
-        judge = evaluator.replace('fine_grained_', '')
-        judge_names.add(judge)
-
-        try:
-            match = re.search(r'```yaml\s*(.*?)\s*```', answer, re.DOTALL)
-            if match:
-                fg = yaml.load(match.group(1), Loader=YAMLLoader)
-            else:
-                fg = yaml.load(answer, Loader=YAMLLoader)
-
-            if not fg:
-                continue
-
-            f1 = _get_overall_scores(fg)["overall_f1"]
-            scores[(model, sample_id)][judge] = f1
-
-        except Exception:
-            continue
-
-    # Find all pairs with sufficient overlap
-    judge_list = sorted(judge_names)
+    judge_list = sorted({judge for row in scores.values() for judge in row})
     pair_data = {}
 
     for i, j1 in enumerate(judge_list):
@@ -525,7 +461,7 @@ def _generate_judge_comparison(
             j1_scores = []
             j2_scores = []
 
-            for key, judge_scores in scores.items():
+            for judge_scores in scores.values():
                 if j1 in judge_scores and j2 in judge_scores:
                     j1_scores.append(judge_scores[j1])
                     j2_scores.append(judge_scores[j2])
@@ -598,78 +534,12 @@ def _generate_judge_comparison(
     return pd.DataFrame(results)
 
 
-def _generate_judge_comparison_by_model(
-    db_path: str,
-    task_type: str,
-    out_path: Path,
-) -> pd.DataFrame:
-    """Compare F1 scores across ALL fine-grained judge pairs, broken down by generation model.
-
-    Args:
-        db_path: Path to the SQLite database
-        task_type: The task type to filter by
-        out_path: Path to save the figure
-
-    Returns:
-        DataFrame with correlation statistics between all judge pairs per generation model
-    """
-    import sqlite3
-    import yaml
-    import re
+def _generate_judge_comparison_by_model(scores: JudgeScores, out_path: Path) -> pd.DataFrame:
+    """Compare judges on the same responses within each generation model."""
     from scipy import stats
-    from collections import defaultdict
 
-    try:
-        from yaml import CSafeLoader as YAMLLoader
-    except ImportError:
-        from yaml import SafeLoader as YAMLLoader
-
-    from recite.dataset import _get_overall_scores
-
-    conn = sqlite3.connect(db_path)
-    cursor = conn.cursor()
-
-    cursor.execute('''
-        SELECT r.model, r.sample_id, e.evaluator_type, e.evaluation_answer
-        FROM benchmark_evaluations e
-        JOIN benchmark_responses r ON e.response_id = r.id
-        WHERE r.task_type = ?
-        AND e.evaluator_type LIKE 'fine_grained_%'
-    ''', (task_type,))
-
-    rows = cursor.fetchall()
-    conn.close()
-
-    # Parse F1 scores: {(model, sample_id): {judge: f1}}
-    scores = defaultdict(dict)
-    judge_names = set()
-
-    for model, sample_id, evaluator, answer in rows:
-        if not answer:
-            continue
-
-        judge = evaluator.replace('fine_grained_', '')
-        judge_names.add(judge)
-
-        try:
-            match = re.search(r'```yaml\s*(.*?)\s*```', answer, re.DOTALL)
-            if match:
-                fg = yaml.load(match.group(1), Loader=YAMLLoader)
-            else:
-                fg = yaml.load(answer, Loader=YAMLLoader)
-
-            if not fg:
-                continue
-
-            f1 = _get_overall_scores(fg)["overall_f1"]
-            scores[(model, sample_id)][judge] = f1
-
-        except Exception:
-            continue
-
-    # Get unique generation models and judges
-    gen_models = sorted(set(key[0] for key in scores.keys()))
-    judge_list = sorted(judge_names)
+    gen_models = sorted({key[0] for key in scores})
+    judge_list = sorted({judge for row in scores.values() for judge in row})
 
     # Compute correlation for ALL judge pairs x ALL generation models
     results = []
@@ -679,7 +549,7 @@ def _generate_judge_comparison_by_model(
                 j1_scores = []
                 j2_scores = []
 
-                for (model, sample_id), judge_scores in scores.items():
+                for (model, _, _), judge_scores in scores.items():
                     if model != gen_model:
                         continue
                     if j1 in judge_scores and j2 in judge_scores:
@@ -1003,7 +873,7 @@ def _generate_fine_grained_size_quartile_table(
 def run_paper_artifacts(
     db_path: str | Path | None = None,
     out_dir: str | Path = get_default_output_dir("paper_artifacts"),
-    judge_model: str = get_default_judge_model(),
+    judge_model: str = PAPER_JUDGE_MODEL,
     task_type: str = "causal_graph_generation",
 ) -> None:
     """Generate report artifacts (tables + figures) from a local DB."""
@@ -1120,9 +990,9 @@ def run_paper_artifacts(
     )
 
     # Judge comparison analysis
+    judge_scores = load_judge_scores(db_path, task_type)
     judge_df = _generate_judge_comparison(
-        db_path,
-        task_type,
+        judge_scores,
         out_dir / "figure_judge_comparison.png",
     )
     _write_table(judge_df, out_dir / "table_judge_comparison.csv")
@@ -1130,8 +1000,7 @@ def run_paper_artifacts(
 
     # Judge comparison broken down by generation model
     judge_by_model_df = _generate_judge_comparison_by_model(
-        db_path,
-        task_type,
+        judge_scores,
         out_dir / "figure_judge_comparison_by_model.png",
     )
     _write_table(judge_by_model_df, out_dir / "table_judge_comparison_by_model.csv")
@@ -1152,7 +1021,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Generate updated report artifacts from DB")
     parser.add_argument("--db", default=get_default_db_path())
     parser.add_argument("--out-dir", default=get_default_output_dir("paper_artifacts"))
-    parser.add_argument("--judge-model", default=get_default_judge_model())
+    parser.add_argument("--judge-model", default=PAPER_JUDGE_MODEL)
     parser.add_argument("--task-type", default="causal_graph_generation")
     args = parser.parse_args()
 
